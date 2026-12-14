@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>New order · FTBS Order Admin</title>
+<meta name="theme-color" content="#2A4E2C">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Courier+Prime:wght@400;700&family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-page="new">
+<header></header>
+<main>
+  <div class="authbar hide" id="authBar">
+    <span>Your Google sign-in expired.</span>
+    <button class="btn sm" type="button" onclick="signIn()">Sign in again</button>
+  </div>
+  <div class="title">New order</div>
+  <div class="card">
+    <h2><span class="num">1</span>Platform &amp; time</h2>
+    <div class="seg plat" id="platSeg"></div>
+    <div class="grid keep" style="margin-top:12px">
+      <div class="field"><label for="oDate">Date</label><input type="date" id="oDate"></div>
+      <div class="field"><label for="oTime">Time</label><input type="time" id="oTime"></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2><span class="num">2</span>Customer</h2>
+    <div id="custPickBox" class="field">
+      <label for="custSearch">Search name or phone</label>
+      <input id="custSearch" list="custList" placeholder="e.g. Adji or 0813…" oninput="pickCustomer()" autocomplete="off">
+      <div class="hint" id="custInfo"></div>
+    </div>
+    <label class="toggle"><input type="checkbox" id="custNew" onchange="toggleNewCust()"> New customer</label>
+    <div id="custNewBox" class="grid hide" style="margin-top:12px">
+      <div class="field"><label for="cName">Name</label><input id="cName" autocomplete="off"></div>
+      <div class="field"><label for="cPhone">Phone (WhatsApp)</label><input id="cPhone" type="tel" inputmode="tel" placeholder="08…" autocomplete="off"></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2><span class="num">3</span>Products</h2>
+    <div class="adder">
+      <div class="field"><label for="prodInput">Product</label>
+        <input id="prodInput" list="prodList" placeholder="Type to search…" onchange="pickProd()" autocomplete="off"></div>
+      <div class="field"><label for="qty">Qty</label><input id="qty" type="number" inputmode="numeric" min="1" step="1" placeholder="1"></div>
+      <div class="field pricef"><label for="unitPrice">Unit price (Rp)</label><input id="unitPrice" type="number" inputmode="numeric" min="0" step="1000"></div>
+      <div class="add"><div class="hint" id="prodHint" style="margin:0 0 8px"></div>
+        <button class="btn accent full" type="button" onclick="addLine()">+ Add product</button></div>
+    </div>
+    <div class="lines" id="lines"></div>
+  </div>
+  <div class="card">
+    <h2><span class="num">4</span>Voucher &amp; note</h2>
+    <div class="field"><label for="voucherSel">Voucher</label><select id="voucherSel" onchange="renderNew()"></select></div>
+    <div class="field"><label for="note">Note (optional)</label><textarea id="note" placeholder="e.g. gift wrap, Shopee order no. …"></textarea></div>
+    <div class="totals" id="totals"></div>
+  </div>
+  <div class="actionbar"><div class="inner">
+    <div class="sum"><small id="barLabel">Total</small><b id="barTotal">Rp0</b></div>
+    <button class="btn accent" id="btnSave" type="button" onclick="submitNew()">Save order</button>
+  </div></div>
+</main>
+<datalist id="custList"></datalist>
+<datalist id="prodList"></datalist>
+<div id="overlay" class="overlay show" role="status" aria-live="polite">
+  <div class="spinner"></div>
+  <div id="overlayText">Loading…</div>
+</div>
+<div id="msg" class="hide"></div>
+<script src="app.js"></script>
+</body>
+</html>

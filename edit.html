@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Edit order · FTBS Order Admin</title>
+<meta name="theme-color" content="#2A4E2C">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Courier+Prime:wght@400;700&family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-page="edit">
+<header></header>
+<main>
+  <div class="authbar hide" id="authBar">
+    <span>Your Google sign-in expired.</span>
+    <button class="btn sm" type="button" onclick="signIn()">Sign in again</button>
+  </div>
+  <div class="title-row"><div class="title" id="eTitle">Edit order line</div>
+    <a class="btn ghost sm" href="orders.html">✕ Close</a></div>
+  <div id="eForm">
+  <div class="hint card hide" id="eSiblings" style="margin-top:0"></div>
+  <div class="card">
+    <h2>Platform &amp; time</h2>
+    <div class="seg plat" id="ePlat"></div>
+    <div class="grid keep" style="margin-top:12px">
+      <div class="field"><label for="eDate">Date</label><input type="date" id="eDate"></div>
+      <div class="field"><label for="eTime">Time</label><input type="time" id="eTime"></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Customer &amp; product</h2>
+    <div class="field"><label for="custSearch">Customer</label><input id="custSearch" list="custList" autocomplete="off"></div>
+    <div class="field"><label for="prodInput">Product</label><input id="prodInput" list="prodList" autocomplete="off"></div>
+    <div class="grid keep">
+      <div class="field"><label for="eQty">Qty</label><input id="eQty" type="number" inputmode="numeric" min="1" step="1"></div>
+      <div class="field"><label for="eUnit">Unit price (Rp)</label><input id="eUnit" type="number" inputmode="numeric" min="0" step="1000"><div class="hint" id="eUnitHint"></div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Discount &amp; note</h2>
+    <div class="grid keep">
+      <div class="field"><label for="eVoucher">Voucher</label><select id="eVoucher"></select></div>
+      <div class="field"><label for="eDisc">Discount (Rp)</label><input id="eDisc" type="number" inputmode="numeric" min="0" step="1000"></div>
+    </div>
+    <div class="field" style="margin-top:12px"><label for="eNote">Note</label><textarea id="eNote"></textarea></div>
+    <div class="totals" id="eTotals"></div>
+  </div>
+  <button class="btn danger full" type="button" onclick="removeEdit()" style="margin-bottom:12px">Delete this order line</button>
+  <div class="actionbar"><div class="inner">
+    <div class="sum"><small>After discount</small><b id="barTotal">Rp0</b></div>
+    <button class="btn accent" id="btnSave" type="button" onclick="submitEdit()">Save changes</button>
+  </div></div>
+  </div>
+</main>
+<datalist id="custList"></datalist>
+<datalist id="prodList"></datalist>
+<div id="overlay" class="overlay show" role="status" aria-live="polite">
+  <div class="spinner"></div>
+  <div id="overlayText">Loading…</div>
+</div>
+<div id="msg" class="hide"></div>
+<script src="app.js"></script>
+</body>
+</html>

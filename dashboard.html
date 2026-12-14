@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dashboard · FTBS Order Admin</title>
+<meta name="theme-color" content="#2A4E2C">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Courier+Prime:wght@400;700&family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-page="dashboard">
+<header></header>
+<main class="wide">
+  <div class="authbar hide" id="authBar">
+    <span>Your Google sign-in expired.</span>
+    <button class="btn sm" type="button" onclick="signIn()">Sign in again</button>
+  </div>
+  <div class="title-row"><div class="title">Dashboard</div>
+    <button class="btn ghost sm" type="button" onclick="refresh()">↻ Refresh</button></div>
+    <div class="card period">
+      <div class="seg" id="pMode">
+        <button type="button" data-v="day">Day</button>
+        <button type="button" data-v="week">Week</button>
+        <button type="button" data-v="month">Month</button>
+        <button type="button" data-v="range">Range</button>
+      </div>
+      <div class="pnav" id="pNav">
+        <button class="btn ghost" type="button" aria-label="Previous" onclick="shiftPeriod(-1)">‹</button>
+        <div class="plabel" id="pLabel"></div>
+        <button class="btn ghost" type="button" aria-label="Next" id="pNext" onclick="shiftPeriod(1)">›</button>
+      </div>
+      <div class="grid keep hide" id="pRange">
+        <div class="field"><label for="pFrom">From</label><input type="date" id="pFrom"></div>
+        <div class="field"><label for="pTo">To</label><input type="date" id="pTo"></div>
+      </div>
+    </div>
+    <div class="kpis" id="dKpis"></div>
+    <div class="subkpis" id="dSub"></div>
+    <div class="card">
+      <h2 id="dTrendTitle">Sales trend</h2>
+      <div class="chart" id="dTrend"></div>
+      <details class="tbl"><summary>Show as table</summary><div id="dTrendTbl"></div></details>
+    </div>
+    <div class="dcols">
+      <div>
+        <div class="card"><h2>Top products
+          <span class="mini-seg seg-r" id="dItemBy"><button type="button" data-v="rev" class="on">Revenue</button><button type="button" data-v="qty">Qty</button></span></h2>
+          <div id="dItems"></div></div>
+        <div class="card"><h2>Top customers</h2><div id="dCust"></div></div>
+      </div>
+      <div>
+        <div class="card"><h2>By platform</h2><div id="dPlat"></div></div>
+        <div class="card"><h2>Low stock</h2><div id="dLow"></div></div>
+      </div>
+    </div>
+    <div class="card"><h2>Latest orders</h2><div id="dRecent"></div></div>
+</main>
+<div id="overlay" class="overlay show" role="status" aria-live="polite">
+  <div class="spinner"></div>
+  <div id="overlayText">Loading…</div>
+</div>
+<div id="msg" class="hide"></div>
+<script src="app.js"></script>
+</body>
+</html>

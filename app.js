@@ -1,0 +1,816 @@
+/* ================= CONFIG =================
+ * OAuth Client ID (Google Cloud → Google Auth Platform → Clients). Public by design:
+ * it only works on the website addresses you allowed there (e.g. https://adjipramono.github.io). */
+const CLIENT_ID = '72170103490-9u4j58d7er0rluoaimmank28706uera0.apps.googleusercontent.com';
+const SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
+/* the sheet suggested on the sign-in page (the admin can paste another one) */
+const DEFAULT_SHEET = '1LnK6VHUF5ka1GKlLfDOqO9WUCtnSimMNd-6OtiA2Du4';
+
+const T = { order: 'Order', voucher: 'Voucher', cust: 'Customer', prod: 'Product', price: 'Product Pricing', set: 'Setting' };
+const NEED = {
+  'Order': ['ID', 'Date', 'Time', 'Platform', 'Customer ID', 'Product ID', 'Qty', 'Unit Price', 'Total Price',
+            'Voucher Code', 'Discount Amount', 'Total Price After Discount', 'Note', 'E-Commerce Cut'],
+  'Voucher': ['Code', 'Discount Type', 'Value', 'Status'],
+  'Customer': ['ID', 'Name', 'Phone', 'Platform', 'Created Date'],
+  'Product': ['ID', 'Name', 'COGS', 'Stock'],
+  'Product Pricing': ['Product ID', 'Platform', 'Price', 'Status'],
+  'Setting': ['Config', 'Value'],
+};
+const FMT = {
+  date: { type: 'DATE', pattern: 'dd/mm/yyyy' },
+  time: { type: 'TIME', pattern: 'hh:mm' },
+  rp: { type: 'CURRENCY', pattern: '"Rp"#,##0' },
+};
+const LOW_STOCK = 20;
+
+/* ================= state ================= */
+let DB = null, D = null, SHEET_IDS = {}, PAGE = '';
+let token = null, tokenExp = 0, tokenClient = null, afterAuth = null;
+try { const s = JSON.parse(sessionStorage.getItem('ftbs_token') || 'null'); if (s && s.exp > Date.now()) { token = s.token; tokenExp = s.exp; } } catch (e) {}
+let SID = localStorage.getItem('ftbs_sheet_id') || '';
+
+/* ================= helpers ================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rp = n => 'Rp' + Math.round(Number(n) || 0).toLocaleString('id-ID');
+const num = x => typeof x === 'number' ? x : (Number(String(x == null ? '' : x).replace(/[^\d.-]/g, '')) || 0);
+const frac = x => { const s = String(x); let n = num(x); if (s.includes('%') || n > 1) n /= 100; return n; };
+const same = (a, b) => String(a) === String(b);
+/* text typed by the admin is stored as plain text (a leading ' stops Sheets reading it as a number or formula) */
+const txt = v => "'" + String(v == null ? '' : v);
+const letter = n => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+const q = name => `'${name.replace(/'/g, "''")}'`;
+const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const nowHM = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const isoToSerial = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000 + 25569; };
+const sDate = n => new Date((n - 25569) * 86400000);
+const sISO = n => sDate(n).toISOString().slice(0, 10);
+const fmtD = (n, o) => sDate(n).toLocaleDateString('en-GB', Object.assign({ timeZone: 'UTC' }, o));
+const ymd = (y, m, d) => Date.UTC(y, m, d) / 86400000 + 25569;
+const todayS = () => isoToSerial(today());
+const dow = n => (sDate(n).getUTCDay() + 6) % 7; /* Monday = 0 */
+const monthStart = n => { const d = sDate(n); return ymd(d.getUTCFullYear(), d.getUTCMonth(), 1); };
+const monthEnd = n => { const d = sDate(n); return ymd(d.getUTCFullYear(), d.getUTCMonth() + 1, 0); };
+const addMonths = (n, k) => { const d = sDate(n); return ymd(d.getUTCFullYear(), d.getUTCMonth() + k, 1); };
+const hmToFrac = s => { const m = String(s || '').match(/(\d{1,2}):(\d{2})/); return m ? (Number(m[1]) * 60 + Number(m[2])) / 1440 : 0; };
+const fracToHM = f => { const t = Math.round((Number(f) || 0) % 1 * 1440); return String(Math.floor(t / 60) % 24).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+/* a sheet date may come back as a serial number or as text (dd/mm/yyyy or yyyy-mm-dd) */
+function toSerial(v) {
+  if (typeof v === 'number') return Math.floor(v);
+  const s = String(v || '').trim(); let m;
+  if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) return ymd(+m[1], +m[2] - 1, +m[3]);
+  if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/))) return ymd(+m[3], +m[2] - 1, +m[1]);
+  return null;
+}
+const dec = n => n.toLocaleString('id-ID', { maximumFractionDigits: 1 });
+const rpShort = n => n >= 1e9 ? 'Rp' + dec(n / 1e9) + 'M' : n >= 1e6 ? 'Rp' + dec(n / 1e6) + 'jt' : n >= 1e3 ? 'Rp' + dec(n / 1e3) + 'rb' : rp(n);
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const initials = s => String(s || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?';
+/* phone shown as 08…; the sheet may have lost the leading 0 */
+const phoneShow = v => { const s = String(v == null ? '' : v).replace(/[\s-]/g, ''); return /^8\d{6,}$/.test(s) ? '0' + s : s; };
+const waNum = s => { let d = String(s || '').replace(/\D/g, ''); if (d.startsWith('0')) d = '62' + d.slice(1); else if (d.startsWith('8')) d = '62' + d; return d; };
+const WA_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2c0 1.3.9 2.5 1 2.7.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
+
+/* ================= auth ================= */
+function initAuth() {
+  if (!window.google || !google.accounts) return setTimeout(initAuth, 200);
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID, scope: SCOPE,
+    callback: r => {
+      if (r.error) return toast('Sign-in failed: ' + r.error, true);
+      token = r.access_token; tokenExp = Date.now() + (Number(r.expires_in) - 60) * 1000;
+      try { sessionStorage.setItem('ftbs_token', JSON.stringify({ token, exp: tokenExp })); } catch (e) {}
+      if ($('authBar')) $('authBar').classList.add('hide');
+      const f = afterAuth; afterAuth = null; if (f) f();
+    },
+  });
+}
+function signIn(then) {
+  if (!tokenClient) return toast('Google sign-in is still loading, try again in a second.', true);
+  afterAuth = then || null;
+  tokenClient.requestAccessToken({ prompt: token ? '' : 'select_account' });
+}
+function signOut() {
+  if (token && window.google && google.accounts) google.accounts.oauth2.revoke(token, () => {});
+  token = null; tokenExp = 0;
+  ['ftbs_token', 'ftbs_ids', 'ftbs_draft'].forEach(k => sessionStorage.removeItem(k));
+  location.href = 'index.html';
+}
+function needAuth() {
+  if ($('authBar')) $('authBar').classList.remove('hide');
+  const e = new Error('Your sign-in expired. Tap "Sign in again", then repeat the action.'); e.auth = true; throw e;
+}
+
+/* ================= Sheets API ================= */
+async function api(path, body, method) {
+  if (!token || Date.now() > tokenExp) needAuth();
+  const r = await fetch('https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(SID) + path, {
+    method: method || (body ? 'POST' : 'GET'),
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (r.status === 401) { token = null; needAuth(); }
+  if (!r.ok) {
+    const e = await r.json().catch(() => ({}));
+    if (r.status === 403) throw new Error('This Google account has no edit access to the sheet. Ask the owner to share it with you as Editor.');
+    if (r.status === 404) throw new Error('Sheet not found. Check the link.');
+    throw new Error((e.error && e.error.message) || r.statusText);
+  }
+  return r.json();
+}
+async function readTabs(names) {
+  const qs = names.map(n => 'ranges=' + encodeURIComponent(q(n))).join('&');
+  const r = await api(`/values:batchGet?${qs}&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER`);
+  const out = {};
+  names.forEach((n, i) => out[n] = buildTab(n, r.valueRanges[i].values || [[]]));
+  return out;
+}
+/* one tab as {headers, rows}; a row counts when its first column is filled */
+function buildTab(name, raw) {
+  const headers = (raw[0] || []).map(h => String(h).trim());
+  const filled = k => raw[k] && raw[k][0] !== '' && raw[k][0] != null;
+  const rows = [];
+  for (let k = 1; k < raw.length; k++) {
+    if (!filled(k)) continue;
+    const o = { _row: k + 1 };
+    headers.forEach((h, j) => { o[h] = raw[k][j] === undefined ? '' : raw[k][j]; });
+    rows.push(o);
+  }
+  return {
+    name, headers, rows, _used: new Set(),
+    /* next empty rows (by column A) below the header */
+    free(count) {
+      const res = []; let k = 1;
+      while (res.length < count) { if (!filled(k) && !this._used.has(k + 1)) { res.push(k + 1); this._used.add(k + 1); } k++; }
+      return res;
+    },
+    has(h) { return headers.includes(h); },
+    col(h) { const i = headers.indexOf(h); if (i < 0) throw new Error(`Column "${h}" not found in tab ${name}`); return i; },
+    L(h) { return letter(this.col(h) + 1); },
+    nextId() { this._next = Math.max(this._next || 0, rows.reduce((m, x) => Math.max(m, Number(x.ID) || 0), 0)) + 1; return this._next; },
+  };
+}
+async function loadSheetIds(force) {
+  try {
+    const c = JSON.parse(sessionStorage.getItem('ftbs_ids') || 'null');
+    if (!force && c && c.sid === SID) { SHEET_IDS = c.ids; return c.title; }
+  } catch (e) {}
+  const r = await api('?fields=properties.title,sheets.properties(sheetId,title)');
+  SHEET_IDS = {}; r.sheets.forEach(s => SHEET_IDS[s.properties.title] = s.properties.sheetId);
+  const missing = Object.values(T).filter(n => !(n in SHEET_IDS));
+  if (missing.length) throw new Error('This sheet is missing tabs: ' + missing.join(', '));
+  try { sessionStorage.setItem('ftbs_ids', JSON.stringify({ sid: SID, ids: SHEET_IDS, title: r.properties.title })); } catch (e) {}
+  return r.properties.title;
+}
+/* one row write; headers not in obj are left untouched (null = skip) */
+function rowWrite(tab, row, obj) {
+  const vals = tab.headers.map(h => (h in obj ? obj[h] : null));
+  return { range: `${q(tab.name)}!A${row}:${letter(tab.headers.length)}${row}`, values: [vals] };
+}
+function fmtReq(tab, row, header, numberFormat) {
+  if (!tab.has(header)) return null;
+  const c = tab.col(header);
+  return { repeatCell: {
+    range: { sheetId: SHEET_IDS[tab.name], startRowIndex: row - 1, endRowIndex: row, startColumnIndex: c, endColumnIndex: c + 1 },
+    cell: { userEnteredFormat: { numberFormat } }, fields: 'userEnteredFormat.numberFormat' } };
+}
+async function commit(writes, fmts) {
+  if (writes.length) await api('/values:batchUpdate', { valueInputOption: 'USER_ENTERED', data: writes });
+  const reqs = fmts.filter(Boolean);
+  if (reqs.length) await api(':batchUpdate', { requests: reqs });
+}
+
+/* ================= data ================= */
+async function getData() {
+  DB = await readTabs(Object.values(T));
+  const miss = [];
+  Object.keys(NEED).forEach(t => NEED[t].forEach(h => { if (!DB[t].has(h)) miss.push(`${t} → ${h}`); }));
+  if (miss.length) throw new Error('Missing columns (check the header text): ' + miss.join(', '));
+
+  const platforms = DB[T.set].rows.filter(r => / cut$/i.test(String(r.Config).trim()))
+    .map(r => ({ name: String(r.Config).trim().replace(/ cut$/i, ''), cut: frac(r.Value) }));
+  const products = DB[T.prod].rows.map(p => ({ id: p.ID, sku: String(p.SKU || ''), cat: String(p.Category || ''), name: String(p.Name),
+    cogs: num(p.COGS), stock: num(p.Stock), type: String(p.Type || '') }));
+  const prices = {};
+  DB[T.price].rows.forEach(r => { if (!r.Status || String(r.Status) === 'Active') prices[r['Product ID'] + '|' + String(r.Platform).trim()] = num(r.Price); });
+  const vouchers = DB[T.voucher].rows.map(v => {
+    const type = /percent/i.test(String(v['Discount Type'])) ? 'pct' : 'amt';
+    return { code: String(v.Code).trim(), type, value: type === 'pct' ? frac(v.Value) : num(v.Value), active: String(v.Status) === 'Active' };
+  });
+  const customers = DB[T.cust].rows.map(c => ({ id: c.ID, name: String(c.Name), phone: phoneShow(c.Phone), platform: String(c.Platform || ''), created: toSerial(c['Created Date']) }));
+  const orders = DB[T.order].rows.map(o => {
+    const qty = num(o.Qty), unit = num(o['Unit Price']);
+    const total = o['Total Price'] !== '' ? num(o['Total Price']) : qty * unit;
+    const disc = num(o['Discount Amount']);
+    const after = o['Total Price After Discount'] !== '' ? num(o['Total Price After Discount']) : total - disc;
+    return { row: o._row, id: o.ID, date: toSerial(o.Date), time: typeof o.Time === 'number' ? o.Time % 1 : hmToFrac(o.Time),
+      platform: String(o.Platform).trim(), custId: o['Customer ID'], prodId: o['Product ID'], qty, unit, total,
+      voucher: String(o['Voucher Code'] || ''), disc, after, note: String(o.Note || ''), cut: num(o['E-Commerce Cut']) };
+  });
+  const pById = {}, cById = {};
+  products.forEach(p => pById[p.id] = p); customers.forEach(c => cById[c.id] = c);
+  D = { platforms, products, prices, vouchers, customers, orders, pById, cById };
+  return D;
+}
+const priceFor = (pid, plat) => D.prices[pid + '|' + plat];
+const cutRate = plat => { const p = D.platforms.find(x => x.name === plat); return p ? p.cut : 0; };
+const voucherBy = code => D.vouchers.find(v => v.code.toUpperCase() === String(code || '').trim().toUpperCase());
+const discFor = (v, subtotal) => !v ? 0 : v.type === 'pct' ? Math.round(subtotal * v.value) : Math.min(v.value, subtotal);
+/* split one order discount over its lines in proportion to their totals */
+function allocate(disc, totals) {
+  const sum = totals.reduce((a, b) => a + b, 0); if (!sum || !disc) return totals.map(() => 0);
+  const out = totals.map(t => Math.floor(disc * t / sum));
+  let rest = disc - out.reduce((a, b) => a + b, 0);
+  const order = totals.map((t, i) => i).sort((a, b) => totals[b] - totals[a]);
+  for (let i = 0; rest > 0; i = (i + 1) % order.length, rest--) out[order[i]]++;
+  return out;
+}
+const prodName = id => (D.pById[id] || {}).name || `Product #${id}`;
+const custName = id => (D.cById[id] || {}).name || (id ? `Customer #${id}` : 'No customer');
+const custLabel = c => `${c.name} · ${c.phone || 'no phone'} #${c.id}`;
+const prodLabel = p => `${p.name}${p.sku ? ' (' + p.sku + ')' : ''} #${p.id}`;
+const idFrom = s => { const m = String(s || '').match(/#(\d+)\s*$/); return m ? Number(m[1]) : null; };
+/* order lines saved together (same date, time, platform and customer) are shown as one order */
+function groupOrders(list) {
+  const g = new Map();
+  list.forEach(o => {
+    const k = [o.date, Math.round(o.time * 1440), o.platform, o.custId].join('|');
+    if (!g.has(k)) g.set(k, { key: k, date: o.date, time: o.time, platform: o.platform, custId: o.custId, lines: [] });
+    g.get(k).lines.push(o);
+  });
+  return [...g.values()].map(x => Object.assign(x, {
+    total: x.lines.reduce((a, o) => a + o.total, 0), disc: x.lines.reduce((a, o) => a + o.disc, 0),
+    after: x.lines.reduce((a, o) => a + o.after, 0), cut: x.lines.reduce((a, o) => a + o.cut, 0),
+    qty: x.lines.reduce((a, o) => a + o.qty, 0), maxId: Math.max(...x.lines.map(o => Number(o.id) || 0)),
+  })).sort((a, b) => (b.date - a.date) || (b.time - a.time) || (b.maxId - a.maxId));
+}
+
+/* ================= writing orders ================= */
+function orderRowObj(o, r, p) {
+  const L = h => o.L(h) + r;
+  return {
+    'Date': p.date, 'Time': p.time, 'Platform': txt(p.platform), 'Customer ID': p.custId, 'Product ID': p.prodId,
+    'Qty': p.qty, 'Unit Price': p.unit, 'Total Price': `=${L('Qty')}*${L('Unit Price')}`,
+    'Voucher Code': p.voucher ? txt(p.voucher) : '', 'Discount Amount': p.disc || '',
+    'Total Price After Discount': `=${L('Total Price')}-N(${L('Discount Amount')})`,
+    'Note': p.note ? txt(p.note) : '', 'E-Commerce Cut': p.cut,
+  };
+}
+function orderFmts(o, r) {
+  return [fmtReq(o, r, 'Date', FMT.date), fmtReq(o, r, 'Time', FMT.time)]
+    .concat(['Unit Price', 'Total Price', 'Discount Amount', 'Total Price After Discount', 'E-Commerce Cut'].map(h => fmtReq(o, r, h, FMT.rp)));
+}
+/* p = {date, time, platform, customer:{id}|{name, phone}, lines:[{prodId, qty, unit}], voucher, note} */
+async function saveOrder(p) {
+  const d = await readTabs([T.order, T.cust]);
+  const o = d[T.order], c = d[T.cust], writes = [], fmts = [];
+  let custId = p.customer.id;
+  if (!custId) {
+    const r = c.free(1)[0]; custId = c.nextId();
+    writes.push(rowWrite(c, r, { 'ID': custId, 'Name': txt(p.customer.name), 'Phone': p.customer.phone ? txt(p.customer.phone) : '',
+      'Platform': txt(p.platform), 'Created Date': p.date }));
+    fmts.push(fmtReq(c, r, 'Created Date', FMT.date));
+  }
+  const totals = p.lines.map(l => l.qty * l.unit);
+  const v = voucherBy(p.voucher);
+  const discs = allocate(discFor(v, totals.reduce((a, b) => a + b, 0)), totals);
+  const rate = cutRate(p.platform), rows = o.free(p.lines.length), ids = [];
+  p.lines.forEach((l, i) => {
+    const r = rows[i], id = o.nextId(); ids.push(id);
+    const after = totals[i] - discs[i];
+    writes.push(rowWrite(o, r, Object.assign({ 'ID': id }, orderRowObj(o, r, {
+      date: p.date, time: p.time, platform: p.platform, custId, prodId: l.prodId, qty: l.qty, unit: l.unit,
+      voucher: v ? v.code : '', disc: discs[i], note: p.note, cut: Math.round(after * rate) }))));
+    fmts.push(...orderFmts(o, r));
+  });
+  await commit(writes, fmts);
+  return { ids, custId };
+}
+/* re-read the row and make sure it still holds this order line before changing it */
+async function freshRow(id, row) {
+  const o = (await readTabs([T.order]))[T.order];
+  const x = o.rows.find(r => same(r.ID, id));
+  if (!x) throw new Error(`Order line #${id} is no longer in the sheet.`);
+  if (row && x._row !== row) toast(`Order line #${id} moved to row ${x._row} in the sheet; using the new row.`);
+  return { o, r: x._row };
+}
+async function updateOrderLine(id, row, p) {
+  const { o, r } = await freshRow(id, row);
+  const writes = [rowWrite(o, r, orderRowObj(o, r, p))];
+  await commit(writes, orderFmts(o, r));
+}
+async function deleteOrderLine(id, row) {
+  const { r } = await freshRow(id, row);
+  await api(':batchUpdate', { requests: [{ deleteDimension: { range: { sheetId: SHEET_IDS[T.order], dimension: 'ROWS', startIndex: r - 1, endIndex: r } } }] });
+}
+
+/* ================= UI shell ================= */
+const ICONS = {
+  dashboard: '<path d="M5 20V11M12 20V4M19 20v-6"/>',
+  new: '<path d="M12 5v14M5 12h14"/>',
+  orders: '<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+  customers: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.5 3.5 5.2"/>',
+  products: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H18v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M8 4v16M11 9h4"/>',
+};
+const NAV = [['dashboard', 'Dashboard'], ['new', 'New order'], ['orders', 'Orders'], ['customers', 'Customers'], ['products', 'Products']];
+function renderHeader(page) {
+  const h = document.querySelector('header'); if (!h) return;
+  const active = page === 'edit' ? 'orders' : page;
+  h.innerHTML = `
+    <a class="logo" href="dashboard.html"><div class="badge"><span>ftbs</span></div>
+      <div class="wordmark">fill the blank space.<small>Order Admin</small></div></a>
+    ${page === 'index' ? '' : `<button class="acct" type="button" onclick="signOut()">Sign out<small id="sheetName"></small></button>
+    <nav>${NAV.map(([k, t]) => `<a href="${k}.html"${k === active ? ' class="on" aria-current="page"' : ''}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${t}</a>`).join('')}</nav>`}`;
+}
+function toast(t, err) {
+  const m = $('msg'); if (!m) return; m.textContent = t; m.classList.toggle('err', !!err); m.classList.remove('hide');
+  clearTimeout(toast.t); toast.t = setTimeout(() => m.classList.add('hide'), err ? 7000 : 3500);
+}
+function busy(on, text) {
+  const o = $('overlay'); if (!o) return;
+  if (text) $('overlayText').textContent = text;
+  o.classList.toggle('show', !!on);
+}
+function flash(msg) { try { sessionStorage.setItem('ftbs_flash', msg); } catch (e) {} }
+function segSet(el, v) { el.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
+function segValue(el) { const b = el.querySelector('button.on'); return b ? b.dataset.v : ''; }
+function onSeg(el, fn) { el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; segSet(el, b.dataset.v); fn(b.dataset.v); }); }
+function platformSeg(el, value, fn) {
+  el.innerHTML = D.platforms.map(p => `<button type="button" data-v="${esc(p.name)}">${esc(p.name)}</button>`).join('');
+  segSet(el, value); onSeg(el, fn);
+}
+function fillDatalists() {
+  if ($('custList')) $('custList').innerHTML = D.customers.map(c => `<option value="${esc(custLabel(c))}">`).join('');
+  if ($('prodList')) $('prodList').innerHTML = D.products.map(p => `<option value="${esc(prodLabel(p))}">`).join('');
+}
+
+/* ================= setup page ================= */
+function parseSheetId(s) {
+  const m = String(s || '').match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+  return m ? m[1] : (/^[a-zA-Z0-9_-]{25,}$/.test(String(s).trim()) ? String(s).trim() : '');
+}
+function bootIndex() {
+  const sid = SID || DEFAULT_SHEET;
+  $('sheetUrl').value = sid ? `https://docs.google.com/spreadsheets/d/${sid}/edit` : '';
+  if (SID && token && Date.now() < tokenExp) return goNext();
+  busy(false);
+}
+function connect() {
+  const id = parseSheetId($('sheetUrl').value);
+  if (!id) return toast('Paste the full Google Sheet link.', true);
+  if (id !== SID) ['ftbs_ids', 'ftbs_draft'].forEach(k => sessionStorage.removeItem(k));
+  SID = id; localStorage.setItem('ftbs_sheet_id', SID);
+  signIn(async () => {
+    busy(true, 'Checking the sheet…');
+    try { await loadSheetIds(true); goNext(); }
+    catch (e) { busy(false); if (!e.auth) toast(e.message, true); }
+  });
+}
+function goNext() {
+  const n = new URLSearchParams(location.search).get('next') || '';
+  const ok = /^(dashboard|new|orders|edit|customers|products)\.html(\?[\w=&%.-]*)?$/.test(n);
+  busy(true, 'Loading…');
+  location.replace(ok ? n : 'dashboard.html');
+}
+
+/* ================= period control (dashboard + orders) ================= */
+const PR = { mode: 'month', anchor: null, from: null, to: null, key: '' };
+function initPeriod(key, onChange) {
+  PR.key = key; PR.anchor = todayS(); PR.onChange = onChange;
+  try { const s = JSON.parse(sessionStorage.getItem('ftbs_p_' + key) || 'null'); if (s) Object.assign(PR, s); } catch (e) {}
+  if (PR.anchor > todayS()) PR.anchor = todayS();
+  segSet($('pMode'), PR.mode);
+  onSeg($('pMode'), v => { PR.mode = v; if (v === 'range' && !PR.from) { PR.from = monthStart(todayS()); PR.to = todayS(); } periodChanged(); });
+  $('pFrom').addEventListener('change', () => { PR.from = isoToSerial($('pFrom').value); periodChanged(); });
+  $('pTo').addEventListener('change', () => { PR.to = isoToSerial($('pTo').value); periodChanged(); });
+}
+function periodChanged() {
+  try { sessionStorage.setItem('ftbs_p_' + PR.key, JSON.stringify({ mode: PR.mode, anchor: PR.anchor, from: PR.from, to: PR.to })); } catch (e) {}
+  PR.onChange();
+}
+function shiftPeriod(k) {
+  const a = PR.anchor;
+  PR.anchor = PR.mode === 'day' ? a + k : PR.mode === 'week' ? a + 7 * k : addMonths(a, k);
+  if (PR.anchor > todayS()) PR.anchor = todayS();
+  periodChanged();
+}
+function period() {
+  const a = PR.anchor; let f, t, label, pf, pt;
+  if (PR.mode === 'day') { f = t = a; pf = pt = a - 1; label = fmtD(a, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); }
+  else if (PR.mode === 'week') { f = a - dow(a); t = f + 6; pf = f - 7; pt = f - 1; label = `${fmtD(f, { day: 'numeric', month: 'short' })} – ${fmtD(t, { day: 'numeric', month: 'short', year: 'numeric' })}`; }
+  else if (PR.mode === 'month') { f = monthStart(a); t = monthEnd(a); pf = addMonths(f, -1); pt = f - 1; label = fmtD(f, { month: 'long', year: 'numeric' }); }
+  else {
+    f = PR.from || monthStart(todayS()); t = PR.to || todayS(); if (t < f) [f, t] = [t, f];
+    pt = f - 1; pf = pt - (t - f); label = `${fmtD(f, { day: 'numeric', month: 'short' })} – ${fmtD(t, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  }
+  const isRange = PR.mode === 'range';
+  $('pNav').classList.toggle('hide', isRange); $('pRange').classList.toggle('hide', !isRange);
+  if (isRange) { $('pFrom').value = sISO(f); $('pTo').value = sISO(t); }
+  $('pLabel').textContent = label;
+  $('pNext').disabled = t >= todayS();
+  return { f, t, pf, pt, label };
+}
+const inRange = (o, f, t) => o.date != null && o.date >= f && o.date <= t;
+
+/* ================= dashboard ================= */
+let itemBy = 'rev';
+function stats(f, t) {
+  const L = D.orders.filter(o => inRange(o, f, t));
+  const s = { lines: L, gross: 0, disc: 0, net: 0, cut: 0, units: 0, cogs: 0 };
+  L.forEach(o => { s.gross += o.total; s.disc += o.disc; s.net += o.after; s.cut += o.cut; s.units += o.qty; s.cogs += o.qty * ((D.pById[o.prodId] || {}).cogs || 0); });
+  s.received = s.net - s.cut; s.profit = s.received - s.cogs; s.orders = groupOrders(L).length;
+  return s;
+}
+function delta(cur, prev) {
+  if (!prev) return cur ? '<span class="d">new this period</span>' : '<span class="d">—</span>';
+  const p = (cur - prev) / Math.abs(prev) * 100;
+  return `<span class="d ${p >= 0 ? 'up' : 'down'}">${p >= 0 ? '▲' : '▼'} ${Math.abs(p).toFixed(0)}% vs previous</span>`;
+}
+function buckets(P, lines) {
+  const B = [];
+  if (PR.mode === 'day') {
+    for (let h = 0; h < 24; h++) B.push({ label: String(h).padStart(2, '0'), tick: h % 3 === 0, v: 0, n: 0, test: o => Math.floor(o.time * 24) === h });
+  } else if (P.t - P.f <= 62) {
+    for (let d = P.f; d <= P.t; d++) B.push({ label: PR.mode === 'week' ? fmtD(d, { weekday: 'short' }) : fmtD(d, { day: 'numeric', month: 'short' }),
+      tick: PR.mode === 'week' || (d - P.f) % Math.ceil((P.t - P.f + 1) / 8) === 0, v: 0, n: 0, test: o => o.date === d });
+  } else {
+    for (let m = monthStart(P.f); m <= P.t; m = addMonths(m, 1)) { const e = monthEnd(m);
+      B.push({ label: fmtD(m, { month: 'short', year: '2-digit' }), tick: true, v: 0, n: 0, test: o => o.date >= m && o.date <= e }); }
+  }
+  lines.forEach(o => { const b = B.find(x => x.test(o)); if (b) { b.v += o.after; b.n += o.qty; } });
+  return B;
+}
+function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); return [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= v); }
+function trendChart(el, B) {
+  const W = Math.max(300, el.clientWidth || 600), H = 220, padL = 52, padB = 26, padT = 10, w = W - padL - 6, h = H - padB - padT;
+  const max = niceMax(Math.max(...B.map(b => b.v))), bw = w / B.length, gap = Math.min(6, bw * .25);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Sales trend">`;
+  for (let i = 0; i <= 4; i++) {
+    const y = padT + h - h * i / 4;
+    s += `<line x1="${padL}" x2="${W - 6}" y1="${y}" y2="${y}" stroke="#E3DDD5" stroke-width="1"/><text x="${padL - 6}" y="${y + 4}" text-anchor="end">${rpShort(max * i / 4).replace('Rp', '')}</text>`;
+  }
+  B.forEach((b, i) => {
+    const bh = b.v / max * h, x = padL + i * bw + gap / 2;
+    if (b.v > 0) s += `<rect x="${x}" y="${padT + h - bh}" width="${Math.max(1, bw - gap)}" height="${bh}" rx="${Math.min(4, (bw - gap) / 2)}" fill="#2A4E2C"><title>${esc(b.label)}: ${rp(b.v)} · ${b.n} pcs</title></rect>`;
+    if (b.tick) s += `<text x="${x + (bw - gap) / 2}" y="${H - 8}" text-anchor="middle">${esc(b.label)}</text>`;
+  });
+  el.innerHTML = s + '</svg>';
+}
+function hbars(rows, empty) {
+  if (!rows.length) return `<div class="empty">${empty}</div>`;
+  const max = Math.max(...rows.map(r => r.value)) || 1;
+  return rows.map(r => `<div class="hb"><div class="top"><span>${esc(r.label)}</span><span>${r.text}</span></div>
+    <div class="bar"><i style="width:${Math.max(2, r.value / max * 100)}%"></i></div>${r.sub ? `<div class="sub">${r.sub}</div>` : ''}</div>`).join('');
+}
+function renderDash() {
+  const P = period(), s = stats(P.f, P.t), p = stats(P.pf, P.pt);
+  const margin = s.net ? Math.round(s.profit / s.net * 100) : 0;
+  $('dKpis').innerHTML = [
+    ['Net sales', rp(s.net), delta(s.net, p.net)],
+    ['Orders', s.orders, delta(s.orders, p.orders)],
+    ['Units sold', s.units, delta(s.units, p.units)],
+    ['Gross profit', rp(s.profit), `<span class="d">${margin}% of net sales</span>`],
+  ].map(([k, v, d]) => `<div class="kpi"><small>${k}</small><b>${v}</b>${d}</div>`).join('');
+  $('dSub').innerHTML = `<span>Gross <b>${rp(s.gross)}</b></span><span>Discounts <b>−${rp(s.disc)}</b></span>
+    <span>Platform fees <b>−${rp(s.cut)}</b></span><span>Received <b>${rp(s.received)}</b></span><span>COGS <b>−${rp(s.cogs)}</b></span>`;
+
+  const B = buckets(P, s.lines);
+  $('dTrendTitle').textContent = PR.mode === 'day' ? 'Sales by hour' : 'Sales trend';
+  trendChart($('dTrend'), B);
+  $('dTrendTbl').innerHTML = `<table><tr><th>${PR.mode === 'day' ? 'Hour' : 'Period'}</th><th class="n">Net sales</th><th class="n">Units</th></tr>
+    ${B.filter(b => b.v || b.n).map(b => `<tr><td>${esc(b.label)}</td><td class="n">${rp(b.v)}</td><td class="n">${b.n}</td></tr>`).join('') || '<tr><td colspan="3">No sales</td></tr>'}</table>`;
+
+  const byPlat = {};
+  groupOrders(s.lines).forEach(g => { const x = byPlat[g.platform] = byPlat[g.platform] || { v: 0, n: 0, cut: 0 }; x.v += g.after; x.n++; x.cut += g.cut; });
+  $('dPlat').innerHTML = hbars(Object.entries(byPlat).sort((a, b) => b[1].v - a[1].v).map(([k, x]) => ({
+    label: k, value: x.v, text: rp(x.v), sub: `${plural(x.n, 'order')} · fees ${rp(x.cut)}` })), 'No orders in this period');
+
+  const byProd = {};
+  s.lines.forEach(o => { const x = byProd[o.prodId] = byProd[o.prodId] || { v: 0, n: 0 }; x.v += o.after; x.n += o.qty; });
+  $('dItems').innerHTML = hbars(Object.entries(byProd).map(([id, x]) => ({ label: prodName(id), value: itemBy === 'rev' ? x.v : x.n,
+    text: itemBy === 'rev' ? rp(x.v) : x.n + ' pcs', sub: itemBy === 'rev' ? x.n + ' pcs' : rp(x.v) }))
+    .sort((a, b) => b.value - a.value).slice(0, 8), 'No products sold in this period');
+
+  const last30 = {}; D.orders.filter(o => inRange(o, todayS() - 29, todayS())).forEach(o => last30[o.prodId] = (last30[o.prodId] || 0) + o.qty);
+  const low = D.products.filter(x => x.stock <= LOW_STOCK).sort((a, b) => a.stock - b.stock);
+  $('dLow').innerHTML = low.length ? low.map(x => `<div class="row"><div class="info"><b>${esc(x.name)}</b><small>${esc(x.sku)} · ${last30[x.id] || 0} sold in the last 30 days</small></div>
+    <span class="pill ${x.stock <= 10 ? 'low' : ''}">${x.stock} left</span></div>`).join('') : `<div class="empty">Every product has more than ${LOW_STOCK} in stock</div>`;
+
+  const cust = {};
+  groupOrders(s.lines).forEach(g => { const x = cust[g.custId] = cust[g.custId] || { v: 0, n: 0 }; x.v += g.after; x.n++; });
+  $('dCust').innerHTML = hbars(Object.entries(cust).sort((a, b) => b[1].v - a[1].v).slice(0, 6).map(([id, x]) => ({
+    label: custName(id), value: x.v, text: rp(x.v), sub: plural(x.n, 'order') })), 'No customers in this period');
+
+  const recent = groupOrders(D.orders).slice(0, 6);
+  $('dRecent').innerHTML = recent.length ? recent.map(g => `<a class="row" href="orders.html#o${esc(g.lines[0].id)}"><div class="avatar">${esc(initials(custName(g.custId)))}</div>
+    <div class="info"><b>${esc(custName(g.custId))}</b><small>${esc(g.platform)} · ${fmtD(g.date, { day: 'numeric', month: 'short' })} ${fracToHM(g.time)} · ${g.lines.map(o => esc(prodName(o.prodId)) + (o.qty > 1 ? ' ×' + o.qty : '')).join(', ')}</small></div>
+    <div class="amt">${rp(g.after)}</div></a>`).join('') : '<div class="empty">No orders yet</div>';
+}
+function initDash() {
+  initPeriod('dash', renderDash);
+  onSeg($('dItemBy'), v => { itemBy = v; renderDash(); });
+  let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => D && renderDash(), 150); });
+}
+async function refresh() {
+  busy(true, 'Reloading from the sheet…');
+  try { await getData(); fillDatalists(); afterLoad(); } catch (e) { if (!e.auth) toast(e.message, true); } finally { busy(false); }
+}
+
+/* ================= new order ================= */
+let NF = { platform: '', lines: [] };
+function initNew() {
+  $('oDate').value = today(); $('oTime').value = nowHM();
+  ['custSearch', 'cName', 'cPhone', 'note', 'voucherSel', 'oDate', 'oTime'].forEach(id => $(id).addEventListener('change', saveDraft));
+  window.addEventListener('pagehide', saveDraft);
+}
+function afterLoadNew() {
+  const last = localStorage.getItem('ftbs_last_platform');
+  NF.platform = D.platforms.some(p => p.name === last) ? last : (D.platforms[0] || {}).name || '';
+  platformSeg($('platSeg'), NF.platform, setPlatform);
+  $('voucherSel').innerHTML = '<option value="">No voucher</option>' + D.vouchers.filter(v => v.active)
+    .map(v => `<option value="${esc(v.code)}">${esc(v.code)} · ${v.type === 'pct' ? Math.round(v.value * 100) + '% off' : rp(v.value) + ' off'}</option>`).join('');
+  restoreDraft();
+  renderNew();
+}
+function setPlatform(v) {
+  NF.platform = v;
+  NF.lines.forEach(l => { if (l.auto) { const pr = priceFor(l.prodId, v); if (pr != null) l.unit = pr; } });
+  if ($('prodInput').value) pickProd();
+  renderNew(); saveDraft();
+}
+function selCustomer() { const id = idFrom($('custSearch').value); return id ? D.cById[id] : null; }
+function pickCustomer() {
+  const c = selCustomer(); const has = !!$('custSearch').value.trim();
+  $('custInfo').innerHTML = c ? `<span class="pill ok">Customer #${c.id}</span> ${esc(c.phone)} · first order via ${esc(c.platform || '—')} · ${plural(groupOrders(D.orders.filter(o => same(o.custId, c.id))).length, 'past order')}`
+    : has ? '<span class="pill low">Not in the list</span> Pick a name from the suggestions, or tick “New customer”.' : '';
+}
+function toggleNewCust() {
+  const on = $('custNew').checked;
+  $('custNewBox').classList.toggle('hide', !on); $('custPickBox').classList.toggle('hide', on); $('custInfo').classList.toggle('hide', on);
+  if (on && $('custSearch').value && !selCustomer()) $('cName').value = $('custSearch').value;
+  saveDraft();
+}
+function pickProd() {
+  const p = D.pById[idFrom($('prodInput').value)]; if (!p) return;
+  const pr = priceFor(p.id, NF.platform);
+  $('unitPrice').value = pr != null ? pr : '';
+  $('unitPrice').dataset.auto = pr != null ? String(pr) : '';
+  $('prodHint').textContent = `${p.stock} in stock` + (pr == null ? ` · no ${NF.platform} price in Product Pricing, type the price` : '');
+  if (!$('qty').value) $('qty').value = 1;
+}
+function addLine() {
+  const p = D.pById[idFrom($('prodInput').value)];
+  if (!p) return toast('Pick a product from the list.', true);
+  const qty = Math.round(num($('qty').value)), unit = Math.round(num($('unitPrice').value));
+  if (qty < 1) return toast('Quantity must be at least 1.', true);
+  if (unit <= 0) return toast('Enter the unit price.', true);
+  const auto = $('unitPrice').dataset.auto === String(unit);
+  const same_ = NF.lines.find(l => same(l.prodId, p.id) && l.unit === unit);
+  if (same_) same_.qty += qty; else NF.lines.push({ prodId: p.id, qty, unit, auto });
+  $('prodInput').value = ''; $('qty').value = ''; $('unitPrice').value = ''; $('prodHint').textContent = '';
+  renderNew(); saveDraft(); $('prodInput').focus();
+}
+function stepLine(i, k) { const l = NF.lines[i]; l.qty = Math.max(1, l.qty + k); renderNew(); saveDraft(); }
+function removeLine(i) { NF.lines.splice(i, 1); renderNew(); saveDraft(); }
+function calcNew() {
+  const totals = NF.lines.map(l => l.qty * l.unit), sub = totals.reduce((a, b) => a + b, 0);
+  const v = voucherBy($('voucherSel').value), disc = discFor(v, sub), after = sub - disc;
+  const discs = allocate(disc, totals), rate = cutRate(NF.platform);
+  const cut = totals.reduce((a, t, i) => a + Math.round((t - discs[i]) * rate), 0);
+  return { sub, disc, after, cut, rate, net: after - cut, units: NF.lines.reduce((a, l) => a + l.qty, 0) };
+}
+function renderNew() {
+  $('lines').innerHTML = NF.lines.length ? NF.lines.map((l, i) => {
+    const p = D.pById[l.prodId] || { name: '#' + l.prodId, stock: 0, sku: '' };
+    const listP = priceFor(l.prodId, NF.platform);
+    return `<div class="line"><div class="info"><div class="item">${esc(p.name)}</div>
+      <div class="meta">${esc(p.sku)} · ${rp(l.unit)} each${listP != null && listP !== l.unit ? ` <span class="warn">(${esc(NF.platform)} list price ${rp(listP)})</span>` : ''}
+      · ${l.qty > p.stock ? `<span class="warn">only ${p.stock} in stock</span>` : p.stock + ' in stock'}</div></div>
+      <div class="stepper"><button type="button" onclick="stepLine(${i},-1)" aria-label="Less">−</button><b>${l.qty}</b><button type="button" onclick="stepLine(${i},1)" aria-label="More">+</button></div>
+      <div class="price">${rp(l.qty * l.unit)}</div>
+      <button class="x" type="button" onclick="removeLine(${i})" aria-label="Remove">×</button></div>`;
+  }).join('') : '<div class="empty">No products yet. Search a product above and tap “Add”.</div>';
+  const c = calcNew();
+  $('totals').innerHTML = `<div class="r"><span>Subtotal (${plural(c.units, 'item')})</span><span>${rp(c.sub)}</span></div>
+    ${c.disc ? `<div class="r disc"><span>Voucher ${esc($('voucherSel').value)}</span><span>−${rp(c.disc)}</span></div>` : ''}
+    <div class="r big"><span>Customer pays</span><span>${rp(c.after)}</span></div>
+    <div class="r fee"><span>${esc(NF.platform)} fee (${Math.round(c.rate * 1000) / 10}%)</span><span>−${rp(c.cut)}</span></div>
+    <div class="r"><span>You receive</span><span><b>${rp(c.net)}</b></span></div>`;
+  $('barTotal').textContent = rp(c.after);
+  $('barLabel').textContent = `${NF.platform || 'Total'} · ${plural(c.units, 'item')}`;
+}
+function collectNew() {
+  if (!NF.platform) throw new Error('Choose the platform.');
+  const date = $('oDate').value, time = $('oTime').value;
+  if (!date) throw new Error('Enter the order date.');
+  let customer;
+  if ($('custNew').checked) {
+    const name = $('cName').value.trim(), phone = $('cPhone').value.trim().replace(/[\s-]/g, '');
+    if (!name) throw new Error('Enter the new customer’s name.');
+    if (phone && !/^\+?\d{8,15}$/.test(phone)) throw new Error('The phone number looks wrong. Use digits only, e.g. 0813…');
+    const dup = phone && D.customers.find(c => waNum(c.phone) === waNum(phone));
+    if (dup) throw new Error(`${dup.name} (#${dup.id}) already has this phone number. Untick “New customer” and pick them instead.`);
+    customer = { name, phone };
+  } else {
+    const c = selCustomer();
+    if (!c) throw new Error('Pick the customer from the list, or tick “New customer”.');
+    customer = { id: c.id };
+  }
+  if (!NF.lines.length) throw new Error('Add at least one product.');
+  return { date: isoToSerial(date), time: hmToFrac(time || '00:00'), platform: NF.platform, customer,
+    lines: NF.lines.map(l => ({ prodId: l.prodId, qty: l.qty, unit: l.unit })), voucher: $('voucherSel').value, note: $('note').value.trim() };
+}
+async function submitNew() {
+  let p; try { p = collectNew(); } catch (e) { return toast(e.message, true); }
+  const short = NF.lines.filter(l => l.qty > (D.pById[l.prodId] || {}).stock);
+  if (short.length && !confirm(`Not enough stock for ${short.map(l => prodName(l.prodId)).join(', ')}. Save anyway?`)) return;
+  $('btnSave').disabled = true; busy(true, 'Saving the order…');
+  try {
+    const r = await saveOrder(p);
+    localStorage.setItem('ftbs_last_platform', NF.platform);
+    sessionStorage.removeItem('ftbs_draft');
+    await getData(); fillDatalists();
+    resetNew();
+    toast(`Order saved: ${plural(r.ids.length, 'line')} (#${r.ids.join(', #')})`);
+  } catch (e) { if (!e.auth) toast(e.message, true); }
+  finally { busy(false); $('btnSave').disabled = false; }
+}
+function resetNew() {
+  NF.lines = []; ['custSearch', 'cName', 'cPhone', 'note', 'prodInput', 'qty', 'unitPrice'].forEach(id => $(id).value = '');
+  $('custNew').checked = false; toggleNewCust(); $('voucherSel').value = ''; $('oTime').value = nowHM(); $('prodHint').textContent = '';
+  pickCustomer(); renderNew(); window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function saveDraft() {
+  if (PAGE !== 'new' || !D) return;
+  const f = { platform: NF.platform, lines: NF.lines, cust: $('custSearch').value, custNew: $('custNew').checked, cName: $('cName').value,
+    cPhone: $('cPhone').value, voucher: $('voucherSel').value, note: $('note').value, date: $('oDate').value, time: $('oTime').value };
+  const empty = !f.lines.length && !f.cust && !f.cName && !f.note;
+  try { if (empty) sessionStorage.removeItem('ftbs_draft'); else sessionStorage.setItem('ftbs_draft', JSON.stringify(f)); } catch (e) {}
+}
+function restoreDraft() {
+  let f = null; try { f = JSON.parse(sessionStorage.getItem('ftbs_draft') || 'null'); } catch (e) {}
+  if (!f) return;
+  if (D.platforms.some(p => p.name === f.platform)) { NF.platform = f.platform; segSet($('platSeg'), f.platform); }
+  NF.lines = (f.lines || []).filter(l => D.pById[l.prodId]);
+  $('custSearch').value = f.cust || ''; $('custNew').checked = !!f.custNew; $('cName').value = f.cName || ''; $('cPhone').value = f.cPhone || '';
+  $('voucherSel').value = f.voucher || ''; $('note').value = f.note || '';
+  if (f.date) $('oDate').value = f.date; if (f.time) $('oTime').value = f.time;
+  toggleNewCust(); pickCustomer();
+  toast('Your unsaved order was restored.');
+}
+
+/* ================= orders list ================= */
+const OL = { plat: 'all', q: '' };
+function initOrders() {
+  initPeriod('orders', renderOrders);
+  $('oSearch').addEventListener('input', () => { OL.q = $('oSearch').value.trim().toLowerCase(); renderOrders(); });
+  $('platChips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { OL.plat = b.dataset.p; renderOrders(); } });
+}
+function renderOrders() {
+  const P = period();
+  $('platChips').innerHTML = ['all'].concat(D.platforms.map(p => p.name))
+    .map(p => `<button type="button" class="chip${OL.plat === p ? ' on' : ''}" data-p="${esc(p)}">${p === 'all' ? 'All platforms' : esc(p)}</button>`).join('');
+  let G = groupOrders(D.orders.filter(o => inRange(o, P.f, P.t) && (OL.plat === 'all' || o.platform === OL.plat)));
+  if (OL.q) G = G.filter(g => [custName(g.custId), (D.cById[g.custId] || {}).phone, ...g.lines.map(o => prodName(o.prodId) + ' ' + o.voucher + ' ' + o.note + ' #' + o.id)]
+    .join(' ').toLowerCase().includes(OL.q));
+  const net = G.reduce((a, g) => a + g.after, 0), cut = G.reduce((a, g) => a + g.cut, 0), units = G.reduce((a, g) => a + g.qty, 0);
+  $('oSum').innerHTML = `<span><b>${plural(G.length, 'order')}</b></span><span><b>${units}</b> pcs</span><span>Net sales <b>${rp(net)}</b></span><span>Fees <b>${rp(cut)}</b></span>`;
+  $('oList').innerHTML = G.length ? G.map(g => {
+    const c = D.cById[g.custId];
+    return `<div class="order" id="o${esc(g.lines[0].id)}"><div class="oh"><span class="pill">${esc(g.platform)}</span><b>${esc(custName(g.custId))}</b>
+      ${c && c.phone ? `<a class="wa" style="width:28px;height:28px" href="https://wa.me/${waNum(c.phone)}" target="_blank" rel="noopener" aria-label="WhatsApp">${WA_ICON}</a>` : ''}
+      <span class="when">${fmtD(g.date, { weekday: 'short', day: 'numeric', month: 'short' })} · ${fracToHM(g.time)}</span></div>
+      ${g.lines.map(o => `<div class="ol"><div class="nm">${esc(prodName(o.prodId))} × ${o.qty}<small>#${esc(o.id)} · ${rp(o.unit)} each${o.voucher ? ' · ' + esc(o.voucher) + ' −' + rp(o.disc) : o.disc ? ' · −' + rp(o.disc) : ''}</small></div>
+        <span class="v">${rp(o.after)}</span><a class="ed" href="edit.html?id=${encodeURIComponent(o.id)}">Edit</a></div>`).join('')}
+      ${[...new Set(g.lines.map(o => o.note).filter(Boolean))].map(n => `<div class="note">${esc(n)}</div>`).join('')}
+      <div class="of"><span>Customer paid <b>${rp(g.after)}</b></span><span>Fee <b>${rp(g.cut)}</b></span><span>Received <b>${rp(g.after - g.cut)}</b></span></div></div>`;
+  }).join('') : '<div class="card empty">No orders in this period.</div>';
+  if (location.hash && !renderOrders.jumped) { renderOrders.jumped = true; const el = document.querySelector(location.hash); if (el) el.scrollIntoView({ block: 'center' }); }
+}
+
+/* ================= edit one order line ================= */
+let ED = null;
+function openEdit() {
+  const id = new URLSearchParams(location.search).get('id');
+  const o = D.orders.find(x => same(x.id, id));
+  if (!o) { $('eTitle').textContent = 'Order line not found'; $('eForm').classList.add('hide'); return toast(`Order line #${id} is not in the sheet.`, true); }
+  ED = { o, platform: o.platform };
+  $('eTitle').textContent = `Edit order line #${o.id}`;
+  $('eDate').value = o.date != null ? sISO(o.date) : ''; $('eTime').value = fracToHM(o.time);
+  platformSeg($('ePlat'), o.platform, v => { ED.platform = v; recalcEdit(); });
+  const c = D.cById[o.custId]; $('custSearch').value = c ? custLabel(c) : '';
+  const p = D.pById[o.prodId]; $('prodInput').value = p ? prodLabel(p) : '';
+  $('eQty').value = o.qty; $('eUnit').value = o.unit;
+  $('eVoucher').innerHTML = '<option value="">No voucher</option>' + D.vouchers.filter(v => v.active || v.code === o.voucher)
+    .map(v => `<option value="${esc(v.code)}">${esc(v.code)} · ${v.type === 'pct' ? Math.round(v.value * 100) + '% off' : rp(v.value) + ' off'}</option>`).join('')
+    + (o.voucher && !voucherBy(o.voucher) ? `<option value="${esc(o.voucher)}">${esc(o.voucher)} (not in Voucher tab)</option>` : '');
+  $('eVoucher').value = o.voucher; $('eDisc').value = o.disc || 0; $('eNote').value = o.note;
+  ['eQty', 'eUnit', 'eDisc'].forEach(i => $(i).addEventListener('input', recalcEdit));
+  $('eVoucher').addEventListener('change', () => { const v = voucherBy($('eVoucher').value); $('eDisc').value = discFor(v, num($('eQty').value) * num($('eUnit').value)); recalcEdit(); });
+  $('prodInput').addEventListener('change', () => { const p2 = D.pById[idFrom($('prodInput').value)]; const pr = p2 && priceFor(p2.id, ED.platform); if (pr != null) $('eUnit').value = pr; recalcEdit(); });
+  const sib = D.orders.filter(x => x !== o && x.date === o.date && Math.round(x.time * 1440) === Math.round(o.time * 1440) && x.platform === o.platform && same(x.custId, o.custId));
+  $('eSiblings').innerHTML = sib.length ? `This order has ${plural(sib.length, 'other line')}: ${sib.map(x => `<a href="edit.html?id=${encodeURIComponent(x.id)}"><b>#${esc(x.id)}</b> ${esc(prodName(x.prodId))}</a>`).join(', ')}. Changes here apply to line #${esc(o.id)} only.` : '';
+  $('eSiblings').classList.toggle('hide', !sib.length);
+  recalcEdit();
+}
+function recalcEdit() {
+  const total = num($('eQty').value) * num($('eUnit').value), v = voucherBy($('eVoucher').value);
+  if (v && v.type === 'pct' && document.activeElement !== $('eDisc')) $('eDisc').value = discFor(v, total);
+  const disc = Math.min(num($('eDisc').value), total), after = total - disc, rate = cutRate(ED.platform), cut = Math.round(after * rate);
+  const lp = priceFor(idFrom($('prodInput').value), ED.platform);
+  $('eUnitHint').textContent = lp != null ? `${ED.platform} list price: ${rp(lp)}` : `No ${ED.platform} price in Product Pricing`;
+  $('eTotals').innerHTML = `<div class="r"><span>Total price</span><span>${rp(total)}</span></div>
+    ${disc ? `<div class="r disc"><span>Discount</span><span>−${rp(disc)}</span></div>` : ''}
+    <div class="r big"><span>After discount</span><span>${rp(after)}</span></div>
+    <div class="r fee"><span>${esc(ED.platform)} fee (${Math.round(rate * 1000) / 10}%)</span><span>−${rp(cut)}</span></div>
+    <div class="r"><span>You receive</span><span><b>${rp(after - cut)}</b></span></div>`;
+  $('barTotal').textContent = rp(after);
+}
+async function submitEdit() {
+  const c = D.cById[idFrom($('custSearch').value)], p = D.pById[idFrom($('prodInput').value)];
+  if (!$('eDate').value) return toast('Enter the date.', true);
+  if (!c) return toast('Pick the customer from the list. New customers are added on the New order page.', true);
+  if (!p) return toast('Pick the product from the list.', true);
+  const qty = Math.round(num($('eQty').value)), unit = Math.round(num($('eUnit').value));
+  if (qty < 1 || unit <= 0) return toast('Check the quantity and unit price.', true);
+  const total = qty * unit, disc = Math.min(Math.round(num($('eDisc').value)), total), after = total - disc;
+  const data = { date: isoToSerial($('eDate').value), time: hmToFrac($('eTime').value || '00:00'), platform: ED.platform, custId: c.id,
+    prodId: p.id, qty, unit, voucher: $('eVoucher').value, disc, note: $('eNote').value.trim(), cut: Math.round(after * cutRate(ED.platform)) };
+  $('btnSave').disabled = true; busy(true, 'Saving changes…');
+  try { await updateOrderLine(ED.o.id, ED.o.row, data); flash(`Order line #${ED.o.id} updated.`); location.href = 'orders.html#o' + ED.o.id; }
+  catch (e) { busy(false); $('btnSave').disabled = false; if (!e.auth) toast(e.message, true); }
+}
+async function removeEdit() {
+  if (!confirm(`Delete order line #${ED.o.id} (${prodName(ED.o.prodId)} × ${ED.o.qty}, ${rp(ED.o.after)})?\n\nThe row is removed from the Order tab. This can't be undone here; use the sheet's version history to restore it.`)) return;
+  busy(true, 'Deleting…');
+  try { await deleteOrderLine(ED.o.id, ED.o.row); flash(`Order line #${ED.o.id} deleted.`); location.href = 'orders.html'; }
+  catch (e) { busy(false); if (!e.auth) toast(e.message, true); }
+}
+
+/* ================= customers ================= */
+const CS = { q: '', sort: 'recent' };
+function initCustomers() {
+  $('cSearch').addEventListener('input', () => { CS.q = $('cSearch').value.trim().toLowerCase(); renderCustomers(); });
+  onSeg($('cSort'), v => { CS.sort = v; renderCustomers(); });
+}
+function renderCustomers() {
+  const agg = {};
+  groupOrders(D.orders).forEach(g => { const a = agg[g.custId] = agg[g.custId] || { n: 0, v: 0, last: null, plats: new Set() }; a.n++; a.v += g.after; a.last = Math.max(a.last || 0, g.date || 0); a.plats.add(g.platform); });
+  let L = D.customers.map(c => Object.assign({}, c, agg[c.id] || { n: 0, v: 0, last: null, plats: new Set() }));
+  if (CS.q) L = L.filter(c => (c.name + ' ' + c.phone + ' ' + c.platform).toLowerCase().includes(CS.q) || c.phone.replace(/\D/g, '').includes(CS.q.replace(/\D/g, '') || '§'));
+  L.sort(CS.sort === 'name' ? (a, b) => a.name.localeCompare(b.name) : CS.sort === 'spend' ? (a, b) => b.v - a.v : (a, b) => (b.last || b.created || 0) - (a.last || a.created || 0));
+  $('cCount').textContent = plural(L.length, 'customer');
+  $('cList').innerHTML = L.length ? L.map(c => `<div class="row"><div class="avatar">${esc(initials(c.name))}</div>
+    <div class="info"><b>${esc(c.name)}</b><small>${esc(c.phone || 'no phone')} · ${[...(c.plats.size ? c.plats : [c.platform])].filter(Boolean).map(esc).join(', ') || '—'}${c.last ? ' · last order ' + fmtD(c.last, { day: 'numeric', month: 'short', year: 'numeric' }) : ' · no orders yet'}</small></div>
+    <div class="amt">${rp(c.v)}<small>${plural(c.n, 'order')}</small></div>
+    ${c.phone ? `<a class="wa" href="https://wa.me/${waNum(c.phone)}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(c.name)}">${WA_ICON}</a>` : ''}</div>`).join('')
+    : '<div class="empty">No customers match.</div>';
+}
+
+/* ================= products ================= */
+function renderProducts() {
+  const plats = D.platforms.map(p => p.name), f = todayS() - 29, sold = {};
+  D.orders.filter(o => inRange(o, f, todayS())).forEach(o => sold[o.prodId] = (sold[o.prodId] || 0) + o.qty);
+  $('pTable').innerHTML = `<table><tr><th>Product</th><th class="n">Stock</th><th class="n">Sold 30d</th><th class="n">COGS</th>${plats.map(p => `<th class="n">${esc(p)}</th>`).join('')}</tr>
+    ${D.products.map(p => `<tr><td><b>${esc(p.name)}</b><small>${esc(p.sku)} · ${esc(p.cat)}${p.type ? ' · ' + esc(p.type) : ''}</small></td>
+      <td class="n"><span class="pill ${p.stock <= 10 ? 'low' : p.stock <= LOW_STOCK ? '' : 'ok'}">${p.stock}</span></td><td class="n">${sold[p.id] || 0}</td><td class="n">${rp(p.cogs)}</td>
+      ${plats.map(pl => { const v = priceFor(p.id, pl); return `<td class="n">${v != null ? rp(v) : '—'}</td>`; }).join('')}</tr>`).join('')}</table>`;
+  $('pNote').innerHTML = `Platform fees: ${D.platforms.map(p => `${esc(p.name)} ${Math.round(p.cut * 1000) / 10}%`).join(' · ')}. Prices and stock are edited in the sheet (Product and Product Pricing tabs).`;
+}
+
+/* ================= boot ================= */
+function afterLoad() {
+  if (PAGE === 'dashboard') renderDash();
+  if (PAGE === 'orders') renderOrders();
+  if (PAGE === 'customers') renderCustomers();
+  if (PAGE === 'products') renderProducts();
+  if (PAGE === 'new') renderNew();
+}
+async function boot() {
+  PAGE = document.body.dataset.page;
+  renderHeader(PAGE);
+  initAuth();
+  const f = sessionStorage.getItem('ftbs_flash');
+  if (f) { sessionStorage.removeItem('ftbs_flash'); setTimeout(() => toast(f), 250); }
+  if (PAGE === 'index') return bootIndex();
+  if (!SID || !token || Date.now() > tokenExp) {
+    const here = location.pathname.split('/').pop() + location.search;
+    return location.replace('index.html?next=' + encodeURIComponent(here));
+  }
+  try { const c = JSON.parse(sessionStorage.getItem('ftbs_ids') || 'null'); if (c) $('sheetName').textContent = c.title; } catch (e) {}
+  busy(true, PAGE === 'edit' ? 'Opening order…' : 'Loading data from the sheet…');
+  try {
+    $('sheetName').textContent = await loadSheetIds();
+    await getData(); fillDatalists();
+    if (PAGE === 'dashboard') initDash();
+    if (PAGE === 'orders') initOrders();
+    if (PAGE === 'customers') initCustomers();
+    if (PAGE === 'new') { initNew(); afterLoadNew(); }
+    if (PAGE === 'edit') openEdit();
+    afterLoad();
+  } catch (e) {
+    if (!e.auth) toast(e.message || String(e), true);
+  } finally { busy(false); }
+}
+boot();
