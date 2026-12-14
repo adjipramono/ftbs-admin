@@ -12,6 +12,7 @@ so admins never have to open the sheet itself.
 | `edit.html` | Edit or delete one order line (`?id=12`) |
 | `customers.html` | Customer list with order count, spend, last order, WhatsApp button |
 | `products.html` | Stock, COGS and the price per platform (read-only) |
+| `settings.html` | View and edit every row of the **Setting** tab (Value column), add new settings |
 | `app.js`, `app.css` | Shared code and styles |
 
 There is no server. The browser signs in with Google and reads/writes the sheet through

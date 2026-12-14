@@ -311,8 +311,9 @@ const ICONS = {
   orders: '<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
   customers: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.5 3.5 5.2"/>',
   products: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H18v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M8 4v16M11 9h4"/>',
+  settings: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
 };
-const NAV = [['dashboard', 'Dashboard'], ['new', 'New order'], ['orders', 'Orders'], ['customers', 'Customers'], ['products', 'Products']];
+const NAV = [['dashboard', 'Dashboard'], ['new', 'New order'], ['orders', 'Orders'], ['customers', 'Customers'], ['products', 'Products'], ['settings', 'Settings']];
 function renderHeader(page) {
   const h = document.querySelector('header'); if (!h) return;
   const active = page === 'edit' ? 'orders' : page;
@@ -369,7 +370,7 @@ function connect() {
 }
 function goNext() {
   const n = new URLSearchParams(location.search).get('next') || '';
-  const ok = /^(dashboard|new|orders|edit|customers|products)\.html(\?[\w=&%.-]*)?$/.test(n);
+  const ok = /^(dashboard|new|orders|edit|customers|products|settings)\.html(\?[\w=&%.-]*)?$/.test(n);
   busy(true, 'Loading…');
   location.replace(ok ? n : 'dashboard.html');
 }
@@ -779,6 +780,119 @@ function renderProducts() {
   $('pNote').innerHTML = `Platform fees: ${D.platforms.map(p => `${esc(p.name)} ${Math.round(p.cut * 1000) / 10}%`).join(' · ')}. Prices and stock are edited in the sheet (Product and Product Pricing tabs).`;
 }
 
+/* ================= settings ================= */
+/* The Setting tab is read as displayed text (e.g. "15%") so that what the admin sees and types matches the sheet;
+ * values are written back with USER_ENTERED, so "15%" is stored as 0.15 and "20" as a number. */
+let SET = [];
+const isCut = k => / cut$/i.test(String(k).trim());
+async function readSettingText() {
+  const r = await api(`/values/${encodeURIComponent(q(T.set))}?valueRenderOption=FORMATTED_VALUE`);
+  return buildTab(T.set, r.values || [[]]);
+}
+/* "15" or "0.15" for a platform cut becomes "15%" (a bare 1 would otherwise be read as 100%) */
+function normSetting(key, v) {
+  const s = String(v).trim();
+  if (!isCut(key) || s === '' || s.includes('%')) return s;
+  const n = Number(s.replace(',', '.'));
+  if (!isFinite(n) || n < 0) return s;
+  return (n < 1 ? Math.round(n * 10000) / 100 : n) + '%';
+}
+/* keep typed text as text when Sheets would run it as a formula or drop a leading 0 (e.g. a phone number) */
+const setVal = v => /^[=+@]/.test(v) || /^0\d/.test(v) ? "'" + v : v;
+function checkSetting(key, v) {
+  if (!isCut(key)) return '';
+  const n = Number(v.replace('%', '').replace(',', '.').trim());
+  if (!/%$/.test(v) || !isFinite(n) || n < 0 || n >= 100) return `${key.replace(/ cut$/i, '')} fee should be a percentage from 0% to 99%, e.g. 15%.`;
+  return '';
+}
+async function loadSettings() {
+  const t = await readSettingText();
+  const extra = t.headers.filter(h => h && h !== 'Config' && h !== 'Value');
+  SET = t.rows.map(r => ({ row: r._row, key: String(r.Config).trim(), orig: String(r.Value), val: String(r.Value),
+    info: extra.map(h => r[h]).filter(x => x !== '' && x != null).join(' · ') }));
+  renderSettings();
+}
+function renderSettings() {
+  $('sList').innerHTML = SET.length ? SET.map((s, i) => {
+    const hint = isCut(s.key) ? `Platform fee for ${esc(s.key.replace(/ cut$/i, ''))}` : '';
+    const sub = [hint, esc(s.info)].filter(Boolean).join(' · ');
+    return `<div class="srow${s.val !== s.orig ? ' changed' : ''}" data-i="${i}"><div class="sk"><b>${esc(s.key)}</b>${sub ? `<small>${sub}</small>` : ''}</div>
+      <div><input aria-label="${esc(s.key)}" data-i="${i}" value="${esc(s.val)}" autocomplete="off">
+      ${s.val !== s.orig ? `<small class="was">was ${esc(s.orig || '(empty)')}</small>` : ''}</div></div>`;
+  }).join('') : '<div class="empty">The Setting tab has no rows yet.</div>';
+  settingsDirty();
+}
+function settingsDirty() {
+  const n = SET.filter(s => s.val !== s.orig).length;
+  $('sDirty').textContent = n ? plural(n, 'unsaved change') : 'No changes';
+  $('btnSave').disabled = !n; $('btnUndo').disabled = !n;
+}
+function initSettings() {
+  $('sList').addEventListener('input', e => {
+    const i = e.target.dataset.i; if (i == null) return;
+    SET[i].val = e.target.value;
+    const row = e.target.closest('.srow'), ch = SET[i].val !== SET[i].orig;
+    row.classList.toggle('changed', ch);
+    let was = row.querySelector('.was');
+    if (ch && !was) { was = document.createElement('small'); was.className = 'was'; e.target.after(was); }
+    if (was) { if (ch) was.textContent = 'was ' + (SET[i].orig || '(empty)'); else was.remove(); }
+    settingsDirty();
+  });
+  $('sList').addEventListener('change', e => {
+    const i = e.target.dataset.i; if (i == null) return;
+    const v = normSetting(SET[i].key, e.target.value);
+    if (v !== e.target.value) { e.target.value = v; e.target.dispatchEvent(new Event('input', { bubbles: true })); }
+  });
+  $('sNewVal').addEventListener('change', () => { $('sNewVal').value = normSetting($('sNewKey').value, $('sNewVal').value); });
+  window.addEventListener('beforeunload', e => { if (SET.some(s => s.val !== s.orig)) { e.preventDefault(); e.returnValue = ''; } });
+}
+function undoSettings() { SET.forEach(s => s.val = s.orig); renderSettings(); }
+async function saveSettings() {
+  const changed = SET.filter(s => s.val !== s.orig).map(s => Object.assign(s, { val: normSetting(s.key, s.val) }));
+  const bad = changed.map(s => checkSetting(s.key, s.val.trim())).filter(Boolean);
+  if (bad.length) return toast(bad[0], true);
+  $('btnSave').disabled = true; busy(true, 'Saving settings…');
+  try {
+    /* re-read, find each setting by name, and skip any that someone changed in the sheet meanwhile */
+    const t = await readSettingText(), L = t.L('Value'), writes = [], skipped = [];
+    changed.forEach(s => {
+      const x = t.rows.find(r => String(r.Config).trim() === s.key);
+      if (!x || String(x.Value) !== s.orig) return skipped.push(s.key);
+      writes.push({ range: `${q(T.set)}!${L}${x._row}`, values: [[setVal(s.val.trim())]] });
+    });
+    if (writes.length) await api('/values:batchUpdate', { valueInputOption: 'USER_ENTERED', data: writes });
+    await getData(); await loadSettings();
+    if (skipped.length) toast(`Not saved, changed in the sheet meanwhile: ${skipped.join(', ')}. The current values are shown now; edit again if needed.`, true);
+    else toast(`${plural(writes.length, 'setting')} saved.`);
+  } catch (e) { if (!e.auth) toast(e.message, true); settingsDirty(); }
+  finally { busy(false); }
+}
+async function addSetting() {
+  const key = $('sNewKey').value.trim(), val = normSetting(key, $('sNewVal').value);
+  if (!key) return toast('Enter the Config name.', true);
+  const err = checkSetting(key, val); if (err) return toast(err, true);
+  busy(true, 'Adding setting…');
+  try {
+    const t = await readSettingText();
+    if (t.rows.some(r => String(r.Config).trim().toLowerCase() === key.toLowerCase())) throw new Error(`"${key}" already exists in the Setting tab.`);
+    const r = t.free(1)[0];
+    await api('/values:batchUpdate', { valueInputOption: 'USER_ENTERED', data: [rowWrite(t, r, { 'Config': txt(key), 'Value': setVal(val) })] });
+    $('sNewKey').value = ''; $('sNewVal').value = '';
+    await getData();
+    const keep = SET.filter(s => s.val !== s.orig);
+    await loadSettings();
+    keep.forEach(k => { const s = SET.find(x => x.key === k.key); if (s && s.orig === k.orig) s.val = k.val; });
+    renderSettings();
+    toast(`Added ${key}.`);
+  } catch (e) { if (!e.auth) toast(e.message, true); }
+  finally { busy(false); }
+}
+async function refreshSettings() {
+  if (SET.some(s => s.val !== s.orig) && !confirm('Discard your unsaved changes and reload from the sheet?')) return;
+  busy(true, 'Reloading from the sheet…');
+  try { await getData(); await loadSettings(); } catch (e) { if (!e.auth) toast(e.message, true); } finally { busy(false); }
+}
+
 /* ================= boot ================= */
 function afterLoad() {
   if (PAGE === 'dashboard') renderDash();
@@ -808,6 +922,7 @@ async function boot() {
     if (PAGE === 'customers') initCustomers();
     if (PAGE === 'new') { initNew(); afterLoadNew(); }
     if (PAGE === 'edit') openEdit();
+    if (PAGE === 'settings') { initSettings(); await loadSettings(); }
     afterLoad();
   } catch (e) {
     if (!e.auth) toast(e.message || String(e), true);
