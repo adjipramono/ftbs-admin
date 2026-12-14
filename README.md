@@ -44,3 +44,7 @@ Sheet **Share → General access: Restricted**, add each admin as **Editor**.
 - Stock is **not** changed by the app yet. Low stock is read from the Product tab.
 - Columns are matched by **header name**. You can move columns, but don't rename the headers.
 - Delete removes the row from the Order tab. Use the sheet's version history to recover it.
+
+## Publishing changes
+After changing `app.js`, `app.css` or `lock.js`, run `node scripts/bump-version.mjs` before committing.
+It updates the `?v=` on those files in every page, so browsers load the new version instead of a cached copy.
