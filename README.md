@@ -43,7 +43,10 @@ Sheet **Share → General access: Restricted**, add each admin as **Editor**.
   (also add Lazada prices in Product Pricing).
 - **Total Price** and **Total Price After Discount** are written as formulas.
 - New customers go to the **Customer** tab, with the phone stored as text so the leading 0 is kept.
-- Saving an order does **not** change stock. Stock is set on the product page (writes the Product tab's Stock).
+- **Stock follows orders.** Saving an order takes each line's Qty out of that product's Stock in the Product tab.
+  Editing a line puts the old Qty back and takes the new Qty out (also when the product is changed);
+  deleting a line puts its Qty back. Orders saved before this feature did not change stock.
+  Stock can also be set by hand on the product page.
 - Product prices saved on the product page update the Active row for that product + platform in **Product Pricing**,
   or add one if there is none. A fee % typed on the product page is only a simulation; real fees are changed in Settings.
 - Columns are matched by **header name**. You can move columns, but don't rename the headers.

@@ -260,9 +260,30 @@ function orderFmts(o, r) {
   return [fmtReq(o, r, 'Date', FMT.date), fmtReq(o, r, 'Time', FMT.time)]
     .concat(['Unit Price', 'Total Price', 'Discount Amount', 'Total Price After Discount', 'E-Commerce Cut'].map(h => fmtReq(o, r, h, FMT.rp)));
 }
+/* ---- stock follows orders: a new line takes its qty out of the product's Stock, a deleted line puts it back,
+ * an edited line puts the old qty back and takes the new one out. Stock is read fresh from the sheet just before
+ * the change and written in the same request as the order. */
+function stockPlan(prodTab, deltas) {
+  const out = { writes: [], cells: [], notes: [], missing: [] };
+  Object.entries(deltas).forEach(([pid, d]) => {
+    if (!d) return;
+    const x = prodTab.rows.find(r => same(r.ID, pid));
+    if (!x) return out.missing.push(pid);
+    const before = num(x.Stock), after = before + d;
+    out.writes.push(rowWrite(prodTab, x._row, { 'Stock': after }));
+    out.cells.push({ updateCells: { rows: [{ values: [{ userEnteredValue: { numberValue: after } }] }], fields: 'userEnteredValue',
+      start: { sheetId: SHEET_IDS[prodTab.name], rowIndex: x._row - 1, columnIndex: prodTab.col('Stock') } } });
+    out.notes.push(`${prodName(pid)} ${before} → ${after}`);
+  });
+  return out;
+}
+const addDelta = (m, pid, d) => { m[pid] = (m[pid] || 0) + d; return m; };
+const stockMsg = st => (st.notes.length ? ' Stock: ' + st.notes.join(', ') + '.' : '')
+  + (st.missing.length ? ` Not in the Product tab, stock not changed: #${st.missing.join(', #')}.` : '');
+
 /* p = {date, time, platform, customer:{id}|{name, phone}, lines:[{prodId, qty, unit}], voucher, note} */
 async function saveOrder(p) {
-  const d = await readTabs([T.order, T.cust]);
+  const d = await readTabs([T.order, T.cust, T.prod]);
   const o = d[T.order], c = d[T.cust], writes = [], fmts = [];
   let custId = p.customer.id;
   if (!custId) {
@@ -283,25 +304,32 @@ async function saveOrder(p) {
       voucher: v ? v.code : '', disc: discs[i], note: p.note, cut: Math.round(after * rate) }))));
     fmts.push(...orderFmts(o, r));
   });
-  await commit(writes, fmts);
-  return { ids, custId };
+  const st = stockPlan(d[T.prod], p.lines.reduce((m, l) => addDelta(m, l.prodId, -l.qty), {}));
+  await commit(writes.concat(st.writes), fmts);
+  return { ids, custId, stock: st };
 }
 /* re-read the row and make sure it still holds this order line before changing it */
 async function freshRow(id, row) {
-  const o = (await readTabs([T.order]))[T.order];
+  const d = await readTabs([T.order, T.prod]), o = d[T.order];
   const x = o.rows.find(r => same(r.ID, id));
   if (!x) throw new Error(`Order line #${id} is no longer in the sheet.`);
   if (row && x._row !== row) toast(`Order line #${id} moved to row ${x._row} in the sheet; using the new row.`);
-  return { o, r: x._row };
+  return { o, r: x._row, x, prod: d[T.prod] };
 }
+/* the old qty (as it is in the sheet now) goes back to the old product, the new qty comes off the new one */
 async function updateOrderLine(id, row, p) {
-  const { o, r } = await freshRow(id, row);
-  const writes = [rowWrite(o, r, orderRowObj(o, r, p))];
-  await commit(writes, orderFmts(o, r));
+  const { o, r, x, prod } = await freshRow(id, row);
+  const deltas = addDelta(addDelta({}, x['Product ID'], num(x.Qty)), p.prodId, -p.qty);
+  const st = stockPlan(prod, deltas);
+  await commit([rowWrite(o, r, orderRowObj(o, r, p))].concat(st.writes), orderFmts(o, r));
+  return st;
 }
+/* stock back and row removed in one batch: both happen or neither */
 async function deleteOrderLine(id, row) {
-  const { r } = await freshRow(id, row);
-  await api(':batchUpdate', { requests: [{ deleteDimension: { range: { sheetId: SHEET_IDS[T.order], dimension: 'ROWS', startIndex: r - 1, endIndex: r } } }] });
+  const { r, x, prod } = await freshRow(id, row);
+  const st = stockPlan(prod, addDelta({}, x['Product ID'], num(x.Qty)));
+  await api(':batchUpdate', { requests: st.cells.concat([{ deleteDimension: { range: { sheetId: SHEET_IDS[T.order], dimension: 'ROWS', startIndex: r - 1, endIndex: r } } }]) });
+  return st;
 }
 
 /* ================= UI shell ================= */
@@ -665,7 +693,7 @@ async function submitNew() {
     sessionStorage.removeItem('ftbs_draft');
     await getData(); fillDatalists();
     resetNew();
-    toast(`Order saved: ${plural(r.ids.length, 'line')} (#${r.ids.join(', #')})`);
+    toast(`Order saved: ${plural(r.ids.length, 'line')} (#${r.ids.join(', #')}).${stockMsg(r.stock)}`);
   } catch (e) { if (!e.auth) toast(e.message, true); }
   finally { busy(false); $('btnSave').disabled = false; }
 }
@@ -765,8 +793,17 @@ function recalcEdit() {
     ${disc ? `<div class="r disc"><span>Discount</span><span>−${rp(disc)}</span></div>` : ''}
     <div class="r big"><span>After discount</span><span>${rp(after)}</span></div>
     <div class="r fee"><span>${esc(ED.platform)} fee (${Math.round(rate * 1000) / 10}%)</span><span>−${rp(cut)}</span></div>
-    <div class="r"><span>You receive</span><span><b>${rp(after - cut)}</b></span></div>`;
+    <div class="r"><span>You receive</span><span><b>${rp(after - cut)}</b></span></div>${editStockNote()}`;
   $('barTotal').textContent = rp(after);
+}
+/* what saving will do to stock: the line's old qty goes back, the new qty comes off */
+function editStockNote() {
+  const pid = idFrom($('prodInput').value), qty = Math.round(num($('eQty').value));
+  if (!pid || qty < 1) return '';
+  const m = addDelta(addDelta({}, ED.o.prodId, ED.o.qty), pid, -qty);
+  const parts = Object.entries(m).filter(([, d]) => d).map(([id, d]) => {
+    const p = D.pById[id]; return `${esc(prodName(id))} ${d > 0 ? '+' : '−'}${Math.abs(d)}${p ? ` (${p.stock} → ${p.stock + d})` : ''}`; });
+  return parts.length ? `<div class="r fee"><span>Stock on save</span><span>${parts.join(', ')}</span></div>` : '';
 }
 async function submitEdit() {
   const c = D.cById[idFrom($('custSearch').value)], p = D.pById[idFrom($('prodInput').value)];
@@ -779,13 +816,13 @@ async function submitEdit() {
   const data = { date: isoToSerial($('eDate').value), time: hmToFrac($('eTime').value || '00:00'), platform: ED.platform, custId: c.id,
     prodId: p.id, qty, unit, voucher: $('eVoucher').value, disc, note: $('eNote').value.trim(), cut: Math.round(after * cutRate(ED.platform)) };
   $('btnSave').disabled = true; busy(true, 'Saving changes…');
-  try { await updateOrderLine(ED.o.id, ED.o.row, data); flash(`Order line #${ED.o.id} updated.`); location.href = 'orders.html#o' + ED.o.id; }
+  try { const st = await updateOrderLine(ED.o.id, ED.o.row, data); flash(`Order line #${ED.o.id} updated.${stockMsg(st)}`); location.href = 'orders.html#o' + ED.o.id; }
   catch (e) { busy(false); $('btnSave').disabled = false; if (!e.auth) toast(e.message, true); }
 }
 async function removeEdit() {
-  if (!confirm(`Delete order line #${ED.o.id} (${prodName(ED.o.prodId)} × ${ED.o.qty}, ${rp(ED.o.after)})?\n\nThe row is removed from the Order tab. This can't be undone here; use the sheet's version history to restore it.`)) return;
+  if (!confirm(`Delete order line #${ED.o.id} (${prodName(ED.o.prodId)} × ${ED.o.qty}, ${rp(ED.o.after)})?\n\nThe row is removed from the Order tab and ${ED.o.qty} goes back into ${prodName(ED.o.prodId)} stock. This can't be undone here; use the sheet's version history to restore it.`)) return;
   busy(true, 'Deleting…');
-  try { await deleteOrderLine(ED.o.id, ED.o.row); flash(`Order line #${ED.o.id} deleted.`); location.href = 'orders.html'; }
+  try { const st = await deleteOrderLine(ED.o.id, ED.o.row); flash(`Order line #${ED.o.id} deleted.${stockMsg(st)}`); location.href = 'orders.html'; }
   catch (e) { busy(false); if (!e.auth) toast(e.message, true); }
 }
 
