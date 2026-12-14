@@ -1,0 +1,14 @@
+/* Site footer: connected sheet, sign out, version */
+.foot { border-top: 4px solid var(--pink); background: var(--green); color: #F3EAF0; margin-top: 8px;
+  padding: 18px 16px; padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+.foot .inner { max-width: 1080px; margin: 0 auto; display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; }
+.foot svg { width: 18px; height: 18px; flex: none; }
+.fsheet { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 220px; color: #fff; }
+.fsheet span { min-width: 0; }
+.fsheet small { display: block; font: 700 11px var(--type); letter-spacing: .14em; text-transform: uppercase; opacity: .75; }
+.fsheet b { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fsheet:hover b { text-decoration: underline; }
+.foot .btn.ghost { background: transparent; color: #fff; border: 1px solid rgba(237,164,209,.45); }
+.foot .btn.ghost:hover { background: rgba(255,255,255,.08); }
+.fmeta { font: 700 11px/1.6 var(--type); letter-spacing: .08em; text-transform: uppercase; opacity: .7; text-align: right; margin-left: auto; }
+@media (max-width: 640px) { .fmeta { text-align: left; margin-left: 0; width: 100%; } }

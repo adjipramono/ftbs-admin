@@ -1,0 +1,73 @@
+/* Writing orders to the Order tab (one row per product line), with the matching stock changes. */
+import { T, FMT } from './config.js?v=202612140422';
+import { txt, same, num } from './format.js?v=202612140422';
+import { readTabs, rowWrite, fmtReq, commit, api, SHEET_IDS } from './sheets.js?v=202612140422';
+import { voucherBy, discFor, allocate, cutRate } from './data.js?v=202612140422';
+import { stockPlan, addDelta } from './stock.js?v=202612140422';
+import { toast } from './ui.js?v=202612140422';
+
+function orderRowObj(o, r, p) {
+  const L = h => o.L(h) + r;
+  return {
+    'Date': p.date, 'Time': p.time, 'Platform': txt(p.platform), 'Customer ID': p.custId, 'Product ID': p.prodId,
+    'Qty': p.qty, 'Unit Price': p.unit, 'Total Price': `=${L('Qty')}*${L('Unit Price')}`,
+    'Voucher Code': p.voucher ? txt(p.voucher) : '', 'Discount Amount': p.disc || '',
+    'Total Price After Discount': `=${L('Total Price')}-N(${L('Discount Amount')})`,
+    'Note': p.note ? txt(p.note) : '', 'E-Commerce Cut': p.cut,
+  };
+}
+function orderFmts(o, r) {
+  return [fmtReq(o, r, 'Date', FMT.date), fmtReq(o, r, 'Time', FMT.time)]
+    .concat(['Unit Price', 'Total Price', 'Discount Amount', 'Total Price After Discount', 'E-Commerce Cut'].map(h => fmtReq(o, r, h, FMT.rp)));
+}
+
+/* p = {date, time, platform, customer:{id}|{name, phone}, lines:[{prodId, qty, unit}], voucher, note} */
+export async function saveOrder(p) {
+  const d = await readTabs([T.order, T.cust, T.prod]);
+  const o = d[T.order], c = d[T.cust], writes = [], fmts = [];
+  let custId = p.customer.id;
+  if (!custId) {
+    const r = c.free(1)[0]; custId = c.nextId();
+    writes.push(rowWrite(c, r, { 'ID': custId, 'Name': txt(p.customer.name), 'Phone': p.customer.phone ? txt(p.customer.phone) : '',
+      'Platform': txt(p.platform), 'Created Date': p.date }));
+    fmts.push(fmtReq(c, r, 'Created Date', FMT.date));
+  }
+  const totals = p.lines.map(l => l.qty * l.unit);
+  const v = voucherBy(p.voucher);
+  const discs = allocate(discFor(v, totals.reduce((a, b) => a + b, 0)), totals);
+  const rate = cutRate(p.platform), rows = o.free(p.lines.length), ids = [];
+  p.lines.forEach((l, i) => {
+    const r = rows[i], id = o.nextId(); ids.push(id);
+    const after = totals[i] - discs[i];
+    writes.push(rowWrite(o, r, Object.assign({ 'ID': id }, orderRowObj(o, r, {
+      date: p.date, time: p.time, platform: p.platform, custId, prodId: l.prodId, qty: l.qty, unit: l.unit,
+      voucher: v ? v.code : '', disc: discs[i], note: p.note, cut: Math.round(after * rate) }))));
+    fmts.push(...orderFmts(o, r));
+  });
+  const st = stockPlan(d[T.prod], p.lines.reduce((m, l) => addDelta(m, l.prodId, -l.qty), {}));
+  await commit(writes.concat(st.writes), fmts);
+  return { ids, custId, stock: st };
+}
+/* re-read the row and make sure it still holds this order line before changing it */
+async function freshRow(id, row) {
+  const d = await readTabs([T.order, T.prod]), o = d[T.order];
+  const x = o.rows.find(r => same(r.ID, id));
+  if (!x) throw new Error(`Order line #${id} is no longer in the sheet.`);
+  if (row && x._row !== row) toast(`Order line #${id} moved to row ${x._row} in the sheet; using the new row.`);
+  return { o, r: x._row, x, prod: d[T.prod] };
+}
+/* the old qty (as it is in the sheet now) goes back to the old product, the new qty comes off the new one */
+export async function updateOrderLine(id, row, p) {
+  const { o, r, x, prod } = await freshRow(id, row);
+  const deltas = addDelta(addDelta({}, x['Product ID'], num(x.Qty)), p.prodId, -p.qty);
+  const st = stockPlan(prod, deltas);
+  await commit([rowWrite(o, r, orderRowObj(o, r, p))].concat(st.writes), orderFmts(o, r));
+  return st;
+}
+/* stock back and row removed in one batch: both happen or neither */
+export async function deleteOrderLine(id, row) {
+  const { r, x, prod } = await freshRow(id, row);
+  const st = stockPlan(prod, addDelta({}, x['Product ID'], num(x.Qty)));
+  await api(':batchUpdate', { requests: st.cells.concat([{ deleteDimension: { range: { sheetId: SHEET_IDS[T.order], dimension: 'ROWS', startIndex: r - 1, endIndex: r } } }]) });
+  return st;
+}

@@ -1,0 +1,4 @@
+/* Trend chart (SVG) and its fold-out table */
+.chart svg { display: block; width: 100%; height: auto; }
+.chart text { font: 600 11px var(--body); fill: var(--muted); }
+details.tbl summary { cursor: pointer; font-size: 13px; color: var(--muted); font-weight: 600; margin-top: 8px; }

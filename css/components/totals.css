@@ -1,0 +1,9 @@
+/* Totals block (subtotal / discount / fee / total) */
+.totals { margin-top: 4px; }
+.totals .r { display: flex; justify-content: space-between; padding: 5px 0; font-variant-numeric: tabular-nums; }
+.totals .r span:first-child { color: var(--muted); }
+.totals .r.disc span:last-child { color: var(--green); }
+.totals .r.fee span:last-child { color: var(--red); }
+.totals .r.big { border-top: 2px solid var(--green); margin-top: 6px; padding-top: 10px; font-weight: 800; font-size: 18px; }
+.totals .r.big span:first-child { color: var(--ink); }
+.totals .r.neg span:last-child, td.neg { color: var(--red); }

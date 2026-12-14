@@ -5,21 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Edit order · FTBS Order Admin</title>
 <meta name="theme-color" content="#2A4E2C">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Courier+Prime:wght@400;700&family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=202612140405">
+<link rel="stylesheet" href="css/app.css?v=202612140422">
+<script type="module" src="js/main.js?v=202612140422"></script>
 </head>
 <body data-page="edit">
-<header></header>
 <main>
-  <div class="authbar hide" id="authBar">
-    <span>Your Google sign-in expired.</span>
-    <button class="btn sm" type="button" onclick="signIn()">Sign in again</button>
-  </div>
-  <div class="title-row"><div class="title" id="eTitle">Edit order line</div>
-    <a class="btn ghost sm" href="orders.html">✕ Close</a></div>
+  <div data-component="title-bar" data-title="Edit order line" data-title-id="eTitle"><a class="btn ghost sm" href="orders.html">✕ Close</a></div>
   <div id="eForm">
   <div class="hint card hide" id="eSiblings" style="margin-top:0"></div>
   <div class="card">
@@ -48,20 +39,14 @@
     <div class="field" style="margin-top:12px"><label for="eNote">Note</label><textarea id="eNote"></textarea></div>
     <div class="totals" id="eTotals"></div>
   </div>
-  <button class="btn danger full" type="button" onclick="removeEdit()" style="margin-bottom:12px">Delete this order line</button>
+  <button class="btn danger full" type="button" data-action="edit-delete" style="margin-bottom:12px">Delete this order line</button>
   <div class="actionbar"><div class="inner">
     <div class="sum"><small>After discount</small><b id="barTotal">Rp0</b></div>
-    <button class="btn accent" id="btnSave" type="button" onclick="submitEdit()">Save changes</button>
+    <button class="btn accent" id="btnSave" type="button" data-action="edit-save">Save changes</button>
   </div></div>
   </div>
 </main>
 <datalist id="custList"></datalist>
 <datalist id="prodList"></datalist>
-<div id="overlay" class="overlay show" role="status" aria-live="polite">
-  <div class="spinner"></div>
-  <div id="overlayText">Loading…</div>
-</div>
-<div id="msg" class="hide"></div>
-<script src="app.js?v=202612140405"></script>
 </body>
 </html>

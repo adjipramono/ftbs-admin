@@ -5,14 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sign in · FTBS Order Admin</title>
 <meta name="theme-color" content="#2A4E2C">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Courier+Prime:wght@400;700&family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=202612140405">
+<link rel="stylesheet" href="css/app.css?v=202612140422">
+<script type="module" src="js/main.js?v=202612140422"></script>
 </head>
 <body data-page="index">
-<header></header>
 <main>
   <div class="setup">
     <div class="title">Connect your sheet</div>
@@ -20,16 +16,10 @@
       <p>Paste the link of the FTBS Operations Google Sheet, then sign in with a Google account that can edit it.</p>
       <label for="sheetUrl">Google Sheet link</label>
       <input id="sheetUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off">
-      <button class="btn accent" type="button" onclick="connect()">Sign in with Google</button>
+      <button class="btn accent" type="button" data-action="connect">Sign in with Google</button>
       <div class="note">Your data stays in your Google Sheet. This page has no server: your browser talks to Google directly, and only accounts the sheet is shared with can read or change it.</div>
     </div>
   </div>
 </main>
-<div id="overlay" class="overlay show" role="status" aria-live="polite">
-  <div class="spinner"></div>
-  <div id="overlayText">Loading…</div>
-</div>
-<div id="msg" class="hide"></div>
-<script src="app.js?v=202612140405"></script>
 </body>
 </html>

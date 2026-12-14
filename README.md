@@ -16,7 +16,9 @@ so admins never have to open the sheet itself.
 | `product.html` | One product (`?id=3`): edit stock, and set each platform's price with a calculator (fee from Settings, voucher and fee simulation, target margin, break-even) |
 | `settings.html` | View and edit every row of the **Setting** tab (Value column), add new settings |
 | `vouchers.html` | Voucher list with usage (orders, customers, discount given, sales); edit type, value and status, activate/deactivate, add new |
-| `app.js`, `app.css` | Shared code and styles |
+
+Every page has the same header (logo, navigation, **Admin** menu) and footer (the connected sheet,
+which opens it in Google Sheets; **Sign out**; the app version).
 
 There is no server. The browser signs in with Google and reads/writes the sheet through
 the Google Sheets API. Only Google accounts the sheet is shared with (as Editor) can use it.
@@ -52,6 +54,39 @@ Sheet **Share → General access: Restricted**, add each admin as **Editor**.
 - Columns are matched by **header name**. You can move columns, but don't rename the headers.
 - Delete removes the row from the Order tab. Use the sheet's version history to recover it.
 
+## Code structure
+Plain HTML, CSS and native JavaScript modules: no build step, no dependencies.
+
+```
+*.html             one file per page: <body data-page="…">, the page's own markup, and two tags:
+                   css/app.css and js/main.js
+js/main.js         entry point of every page: mounts the shared components, checks sign-in
+                   (and the admin password), loads the sheet, then runs js/pages/<page>.js
+js/core/           no markup: config (tabs, pages, nav), format, dates, session, auth, sheets (API),
+                   data (reads the tabs), orders and stock (writes), page-lock, dom, ui
+js/components/     reusable UI as plain functions: header, footer, shell (overlay, toast, sign-in bar),
+                   title-bar, period-picker, segmented, kpi-tiles, bar-list, trend-chart, order-card,
+                   lock-screen, datalists, icons
+js/pages/          one module per page; may export init(), render() and refresh()
+css/app.css        entry stylesheet: imports css/base, css/components and css/pages in cascade order
+lock.js            made by scripts/make-lock.mjs from .env (admin password check)
+```
+
+- **Buttons** use `data-action="name"`; a page registers what each name does with `actions({ name: fn })`
+  (`js/core/dom.js`). There are no inline `onclick` handlers.
+- **Title rows** are declared in the markup and built by `js/components/title-bar.js`:
+  `<div data-component="title-bar" data-title="Products" data-actions="refresh lock"></div>`.
+- **New page**: add `foo.html` (copy one, set `data-page="foo"`), `js/pages/foo.js`, and an entry in
+  `PAGES` (and `NAV` or `ADMIN_NAV`) in `js/core/config.js`.
+
+### Running it locally
+Modules don't load from `file://`. Serve the folder, e.g. `python3 -m http.server 8000`, and open
+`http://localhost:8000/`. Google sign-in only works on origins allowed for the OAuth client
+(add `http://localhost:8000` in Google Cloud if you need it).
+
 ## Publishing changes
-After changing `app.js`, `app.css` or `lock.js`, run `node scripts/bump-version.mjs` before committing.
-It updates the `?v=` on those files in every page, so browsers load the new version instead of a cached copy.
+After changing any file in `css/` or `js/`, or `lock.js`, run `node scripts/bump-version.mjs` before committing.
+It stamps one new version on every asset: `?v=` in each page, on every import in `js/` and `css/`,
+and `VERSION` in `js/core/config.js` (shown in the footer). Browsers then load the new files instead of a cached copy.
+All imports must carry the same version (a module imported with two different URLs would run twice),
+so always use the script rather than editing `?v=` by hand.

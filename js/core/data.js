@@ -1,0 +1,71 @@
+/* The app's view of the sheet: loaded once per page (getData) and shared by every module as D. */
+import { T, NEED } from './config.js?v=202612140422';
+import { num, frac, phoneShow } from './format.js?v=202612140422';
+import { toSerial, hmToFrac } from './dates.js?v=202612140422';
+import { readTabs } from './sheets.js?v=202612140422';
+
+export let D = null;
+
+export async function getData() {
+  const DB = await readTabs(Object.values(T));
+  const miss = [];
+  Object.keys(NEED).forEach(t => NEED[t].forEach(h => { if (!DB[t].has(h)) miss.push(`${t} → ${h}`); }));
+  if (miss.length) throw new Error('Missing columns (check the header text): ' + miss.join(', '));
+
+  /* platforms are the "<Name> Cut" rows of the Setting tab */
+  const platforms = DB[T.set].rows.filter(r => / cut$/i.test(String(r.Config).trim()))
+    .map(r => ({ name: String(r.Config).trim().replace(/ cut$/i, ''), cut: frac(r.Value) }));
+  const products = DB[T.prod].rows.map(p => ({ id: p.ID, sku: String(p.SKU || ''), cat: String(p.Category || ''), name: String(p.Name),
+    cogs: num(p.COGS), stock: num(p.Stock), type: String(p.Type || '') }));
+  const prices = {};
+  DB[T.price].rows.forEach(r => { if (!r.Status || String(r.Status) === 'Active') prices[r['Product ID'] + '|' + String(r.Platform).trim()] = num(r.Price); });
+  const vouchers = DB[T.voucher].rows.map(v => {
+    const type = /percent/i.test(String(v['Discount Type'])) ? 'pct' : 'amt';
+    return { code: String(v.Code).trim(), type, value: type === 'pct' ? frac(v.Value) : num(v.Value), active: String(v.Status) === 'Active' };
+  });
+  const customers = DB[T.cust].rows.map(c => ({ id: c.ID, name: String(c.Name), phone: phoneShow(c.Phone), platform: String(c.Platform || ''), created: toSerial(c['Created Date']) }));
+  const orders = DB[T.order].rows.map(o => {
+    const qty = num(o.Qty), unit = num(o['Unit Price']);
+    const total = o['Total Price'] !== '' ? num(o['Total Price']) : qty * unit;
+    const disc = num(o['Discount Amount']);
+    const after = o['Total Price After Discount'] !== '' ? num(o['Total Price After Discount']) : total - disc;
+    return { row: o._row, id: o.ID, date: toSerial(o.Date), time: typeof o.Time === 'number' ? o.Time % 1 : hmToFrac(o.Time),
+      platform: String(o.Platform).trim(), custId: o['Customer ID'], prodId: o['Product ID'], qty, unit, total,
+      voucher: String(o['Voucher Code'] || ''), disc, after, note: String(o.Note || ''), cut: num(o['E-Commerce Cut']) };
+  });
+  const pById = {}, cById = {};
+  products.forEach(p => pById[p.id] = p); customers.forEach(c => cById[c.id] = c);
+  D = { platforms, products, prices, vouchers, customers, orders, pById, cById };
+  return D;
+}
+export const priceFor = (pid, plat) => D.prices[pid + '|' + plat];
+export const cutRate = plat => { const p = D.platforms.find(x => x.name === plat); return p ? p.cut : 0; };
+export const voucherBy = code => D.vouchers.find(v => v.code.toUpperCase() === String(code || '').trim().toUpperCase());
+export const discFor = (v, subtotal) => !v ? 0 : v.type === 'pct' ? Math.round(subtotal * v.value) : Math.min(v.value, subtotal);
+/* split one order discount over its lines in proportion to their totals */
+export function allocate(disc, totals) {
+  const sum = totals.reduce((a, b) => a + b, 0); if (!sum || !disc) return totals.map(() => 0);
+  const out = totals.map(t => Math.floor(disc * t / sum));
+  let rest = disc - out.reduce((a, b) => a + b, 0);
+  const order = totals.map((t, i) => i).sort((a, b) => totals[b] - totals[a]);
+  for (let i = 0; rest > 0; i = (i + 1) % order.length, rest--) out[order[i]]++;
+  return out;
+}
+export const prodName = id => (D.pById[id] || {}).name || `Product #${id}`;
+export const custName = id => (D.cById[id] || {}).name || (id ? `Customer #${id}` : 'No customer');
+export const custLabel = c => `${c.name} · ${c.phone || 'no phone'} #${c.id}`;
+export const prodLabel = p => `${p.name}${p.sku ? ' (' + p.sku + ')' : ''} #${p.id}`;
+/* order lines saved together (same date, time, platform and customer) are shown as one order */
+export function groupOrders(list) {
+  const g = new Map();
+  list.forEach(o => {
+    const k = [o.date, Math.round(o.time * 1440), o.platform, o.custId].join('|');
+    if (!g.has(k)) g.set(k, { key: k, date: o.date, time: o.time, platform: o.platform, custId: o.custId, lines: [] });
+    g.get(k).lines.push(o);
+  });
+  return [...g.values()].map(x => Object.assign(x, {
+    total: x.lines.reduce((a, o) => a + o.total, 0), disc: x.lines.reduce((a, o) => a + o.disc, 0),
+    after: x.lines.reduce((a, o) => a + o.after, 0), cut: x.lines.reduce((a, o) => a + o.cut, 0),
+    qty: x.lines.reduce((a, o) => a + o.qty, 0), maxId: Math.max(...x.lines.map(o => Number(o.id) || 0)),
+  })).sort((a, b) => (b.date - a.date) || (b.time - a.time) || (b.maxId - a.maxId));
+}

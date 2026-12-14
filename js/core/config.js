@@ -1,0 +1,46 @@
+/* App configuration. VERSION is rewritten by scripts/bump-version.mjs. */
+export const VERSION = '202612140422';
+
+/* OAuth Client ID (Google Cloud → Google Auth Platform → Clients). Public by design:
+ * it only works on the website addresses you allowed there (e.g. https://adjipramono.github.io). */
+export const CLIENT_ID = '511436192430-hk277ji2j1r6skkipop55ecg8co00eui.apps.googleusercontent.com';
+export const SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
+/* the sheet suggested on the sign-in page (the admin can paste another one) */
+export const DEFAULT_SHEET = '1LnK6VHUF5ka1GKlLfDOqO9WUCtnSimMNd-6OtiA2Du4';
+
+/* sheet tabs and the columns the app needs in each (matched by header text) */
+export const T = { order: 'Order', voucher: 'Voucher', cust: 'Customer', prod: 'Product', price: 'Product Pricing', set: 'Setting' };
+export const NEED = {
+  'Order': ['ID', 'Date', 'Time', 'Platform', 'Customer ID', 'Product ID', 'Qty', 'Unit Price', 'Total Price',
+            'Voucher Code', 'Discount Amount', 'Total Price After Discount', 'Note', 'E-Commerce Cut'],
+  'Voucher': ['Code', 'Discount Type', 'Value', 'Status'],
+  'Customer': ['ID', 'Name', 'Phone', 'Platform', 'Created Date'],
+  'Product': ['ID', 'Name', 'COGS', 'Stock'],
+  'Product Pricing': ['Product ID', 'Platform', 'Price', 'Status'],
+  'Setting': ['Config', 'Value'],
+};
+/* number formats applied to cells the app writes */
+export const FMT = {
+  date: { type: 'DATE', pattern: 'dd/mm/yyyy' },
+  time: { type: 'TIME', pattern: 'hh:mm' },
+  rp: { type: 'CURRENCY', pattern: '"Rp"#,##0' },
+};
+export const LOW_STOCK = 20;
+
+/* every page: which nav item it highlights, whether it is behind the admin password, and its loading text */
+export const PAGES = {
+  index: { auth: false },
+  dashboard: { nav: 'dashboard' },
+  new: { nav: 'new' },
+  orders: { nav: 'orders' },
+  edit: { nav: 'orders', loading: 'Opening order…' },
+  customers: { nav: 'customers' },
+  customer: { nav: 'customers', loading: 'Opening customer…' },
+  products: { nav: 'products', locked: true },
+  product: { nav: 'products', locked: true },
+  vouchers: { nav: 'vouchers', locked: true },
+  settings: { nav: 'settings', locked: true },
+};
+export const NAV = [['dashboard', 'Dashboard'], ['new', 'New order'], ['orders', 'Orders'], ['customers', 'Customers']];
+/* password-locked pages, grouped under the Admin menu */
+export const ADMIN_NAV = [['products', 'Products'], ['vouchers', 'Vouchers'], ['settings', 'Settings']];

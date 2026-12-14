@@ -1,0 +1,6 @@
+/* Sticky save bar at the bottom of a form */
+.actionbar { position: sticky; bottom: 10px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; box-shadow: 0 10px 26px rgba(60,40,20,.12); z-index: 5; }
+.actionbar .inner { display: flex; gap: 10px; align-items: center; }
+.actionbar .sum { flex: 1; min-width: 0; }
+.actionbar .sum small { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
+.actionbar .sum b { display: block; line-height: 1.15; font-family: var(--display); font-weight: 400; font-size: 32px; white-space: nowrap; }

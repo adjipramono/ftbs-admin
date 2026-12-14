@@ -1,0 +1,20 @@
+/* New order / edit order: product adder, order lines, stepper */
+.adder { display: grid; grid-template-columns: 1fr 90px 140px; gap: 12px; align-items: end; }
+.adder .field { margin-bottom: 0; }
+.adder .add { grid-column: 1 / -1; }
+.lines { margin-top: 14px; border-top: 2px dashed var(--line); }
+.line { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.line .info { flex: 1; min-width: 0; }
+.line .item { font-weight: 700; }
+.line .meta { font-size: 13px; color: var(--muted); }
+.line .meta .warn { color: var(--red); font-weight: 700; }
+.line .price { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
+.line .price small { display: block; font-weight: 600; font-size: 12px; color: var(--muted); }
+.stepper { display: flex; align-items: center; gap: 4px; }
+.stepper button { width: 30px; height: 30px; border-radius: 8px; border: 0; background: var(--paper); font: 700 16px var(--body); cursor: pointer; color: var(--ink); }
+.stepper b { min-width: 26px; text-align: center; font-variant-numeric: tabular-nums; }
+.x { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--red-soft); color: var(--red); font-size: 19px; line-height: 1; cursor: pointer; }
+@media (max-width: 640px) {
+  .adder { grid-template-columns: 1fr 80px; }
+  .adder .pricef { grid-column: 1 / -1; }
+}

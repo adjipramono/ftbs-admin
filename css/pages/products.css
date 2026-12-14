@@ -1,0 +1,7 @@
+/* Products table: whole row opens the product */
+.ptable { overflow-x: auto; }
+.ptable td small { display: block; color: var(--muted); font-size: 12px; }
+tr.trlink { cursor: pointer; }
+tr.trlink:hover td { background: var(--paper); }
+tr.trlink td a:hover b { text-decoration: underline; }
+td.chev { color: var(--muted); font-size: 20px; width: 1%; padding-left: 4px; }

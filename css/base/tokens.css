@@ -1,0 +1,25 @@
+/* Brand tokens: green + pink, journal paper, serif titles, typewriter labels */
+:root {
+  --ink: #1C1B19;
+  --ink-2: #3A3833;
+  --muted: #76716A;
+  --paper: #F2EEE9;
+  --card: #FFFFFF;
+  --line: #E3DDD5;
+  --green: #2A4E2C;
+  --green-dark: #1E3A20;
+  --green-soft: #E4EDE4;
+  --pink: #EDA4D1;
+  --pink-soft: #FBE6F2;
+  --accent: #2A4E2C;
+  --accent-dark: #1E3A20;
+  --accent-soft: #FBE6F2;
+  --red: #C83838;
+  --red-soft: #FBE7E7;
+  --radius: 14px;
+  --shadow: 0 1px 0 rgba(28,27,25,.04), 0 8px 20px rgba(28,27,25,.05);
+  --display: "Instrument Serif", Georgia, serif;
+  --type: "Courier Prime", "Courier New", monospace;
+  --round: "Fredoka", "Plus Jakarta Sans", sans-serif;
+  --body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}

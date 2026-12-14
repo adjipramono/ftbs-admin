@@ -1,0 +1,16 @@
+/* Order card (orders list, dashboard, customer log) */
+.order { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 10px; box-shadow: var(--shadow); }
+.order .oh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.order .oh b { font-size: 16px; }
+.order .oh .when { margin-left: auto; font-size: 13px; color: var(--muted); font-weight: 600; }
+.order .oh a.cust:hover b { text-decoration: underline; }
+.order .oh .gap { font-size: 13px; color: var(--muted); font-weight: 600; }
+.order .ol { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--line); font-size: 15px; }
+.order .ol:last-of-type { border-bottom: 0; }
+.order .ol .nm { flex: 1; min-width: 0; }
+.order .ol .nm small { display: block; color: var(--muted); font-size: 12px; }
+.order .ol .v { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.order .ol a.ed { font-size: 13px; font-weight: 700; color: var(--green-dark); padding: 4px 8px; border-radius: 8px; background: var(--pink-soft); }
+.order .of { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.order .of b { color: var(--ink); }
+.order .note { font-size: 13px; color: var(--ink-2); background: #FFF8D6; border-left: 3px solid #E8C93A; border-radius: 8px; padding: 6px 10px; margin-top: 8px; font-family: var(--type); }

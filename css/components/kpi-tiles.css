@@ -1,0 +1,14 @@
+/* KPI tiles and the small figures line under them */
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 10px; }
+.kpi { background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--line); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); }
+.kpi:nth-child(2) { border-top-color: var(--green); }
+.kpi:nth-child(3) { border-top-color: var(--red); }
+.kpi:nth-child(4) { border-top-color: var(--ink); }
+.kpi small { display: block; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; font-family: var(--type); letter-spacing: .08em; }
+.kpi b { display: block; font-family: var(--display); font-size: 32px; font-weight: 400; line-height: 1.2; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+.kpi .d { font-size: 12px; font-weight: 700; color: var(--muted); }
+.kpi .d.up { color: var(--green); }
+.kpi .d.down { color: var(--red); }
+.subkpis { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--muted); margin: 0 2px 14px; }
+.subkpis b { color: var(--ink); font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .kpis { grid-template-columns: 1fr 1fr; } }

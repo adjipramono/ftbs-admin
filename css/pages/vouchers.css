@@ -1,0 +1,9 @@
+/* Voucher cards and inline editor */
+.vcard.off { opacity: .72; }
+.vh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.vcode { font: 700 18px var(--type); letter-spacing: .04em; background: var(--pink-soft); border: 1px dashed var(--pink); border-radius: 8px; padding: 2px 10px; }
+.vval { margin-left: auto; font: 400 24px/1 var(--display); white-space: nowrap; }
+.vstats { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); margin-top: 10px; }
+.vstats b { color: var(--ink); }
+.vedit { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.vbtns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }

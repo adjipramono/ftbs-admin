@@ -1,0 +1,7 @@
+/* Centered "taped" card used by the sign-in page and the password lock */
+.setup { max-width: 480px; margin: 20px auto 0; }
+.setup p { margin-top: 0; color: var(--ink-2); }
+.setup .btn { width: 100%; margin-top: 12px; }
+.setup .card { position: relative; }
+.setup .card::before { content: ""; position: absolute; top: -10px; left: 50%; width: 90px; height: 22px; margin-left: -45px;
+  background: rgba(237,164,209,.75); transform: rotate(-3deg); }

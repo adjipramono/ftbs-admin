@@ -1,0 +1,28 @@
+/* Product detail: header, stock editor, per-platform price calculators, comparison table */
+.prhead { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.prhead .info { flex: 1; min-width: 200px; }
+.prhead .nm { font-family: var(--display); font-size: 30px; line-height: 1.1; }
+.prhead small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.prhead .cogs { text-align: right; }
+.prhead .cogs b { display: block; font: 400 24px/1.1 var(--display); }
+.stockrow { display: grid; grid-template-columns: 52px 1fr 52px; gap: 8px; align-items: end; }
+.stockrow .field { margin: 0; }
+.stockrow .btn { min-height: 46px; padding: 0; font-size: 22px; }
+#prStock { text-align: center; font-size: 22px; font-weight: 700; }
+.pcalcs { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.pcalc { margin-bottom: 0; }
+.pcalc.sim { border-color: #E8C93A; box-shadow: 0 0 0 2px #FFF1A8; }
+.pch { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.pch > b { font: 400 25px/1.1 var(--display); }
+.pclist { margin-left: auto; font-size: 13px; color: var(--muted); }
+.pclist b { color: var(--ink); }
+.pcin { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pcin .field:first-child { grid-column: 1 / -1; }
+.pcin input[data-k="price"] { font-size: 20px; font-weight: 700; }
+.pcin .field { margin-bottom: 0; }
+.pcin label { white-space: nowrap; }
+.pcin .reset { font: 700 11px var(--body); color: var(--red); text-decoration: underline; margin-left: 4px; }
+#prCompare { overflow-x: auto; }
+#prCompare table td, #prCompare table th { padding: 6px 4px; }
+#prCompare .edited { display: block; font-size: 11px; font-weight: 700; color: var(--accent-dark); }
+@media (max-width: 640px) { .pcalcs { grid-template-columns: 1fr; } }

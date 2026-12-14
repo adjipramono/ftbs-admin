@@ -5,22 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Product · FTBS Order Admin</title>
 <meta name="theme-color" content="#2A4E2C">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Courier+Prime:wght@400;700&family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=202612140405">
+<link rel="stylesheet" href="css/app.css?v=202612140422">
+<script type="module" src="js/main.js?v=202612140422"></script>
 </head>
 <body data-page="product">
-<header></header>
 <main class="wide">
-  <div class="authbar hide" id="authBar">
-    <span>Your Google sign-in expired.</span>
-    <button class="btn sm" type="button" onclick="signIn()">Sign in again</button>
-  </div>
-  <div class="title-row"><a class="btn ghost sm" href="products.html">‹ Products</a>
-    <div style="display:flex;gap:8px"><button class="btn ghost sm" type="button" onclick="refreshProduct()">↻ Refresh</button>
-    <button class="btn ghost sm" type="button" onclick="lockPages()">🔒 Lock</button></div></div>
+  <div data-component="title-bar" data-back="products.html" data-back-label="Products" data-actions="refresh lock"></div>
   <div id="prBody">
     <div class="card prhead" id="prHead"></div>
     <div class="kpis" id="prKpis"></div>
@@ -28,16 +18,16 @@
       <div class="card">
         <h2>Stock</h2>
         <div class="stockrow">
-          <button class="btn ghost" type="button" onclick="stepStock(-1)" aria-label="One less">−</button>
+          <button class="btn ghost" type="button" data-action="stock-step" data-k="-1" aria-label="One less">−</button>
           <div class="field"><label for="prStock">Stock in the sheet</label><input id="prStock" type="number" inputmode="numeric" step="1"></div>
-          <button class="btn ghost" type="button" onclick="stepStock(1)" aria-label="One more">+</button>
+          <button class="btn ghost" type="button" data-action="stock-step" data-k="1" aria-label="One more">+</button>
         </div>
         <div class="grid keep" style="margin-top:12px">
           <div class="field"><label for="prRecv">Add received stock</label><input id="prRecv" type="number" inputmode="numeric" min="1" step="1" placeholder="e.g. 50"></div>
-          <div class="field"><label>&nbsp;</label><button class="btn ghost full" type="button" onclick="addReceived()">+ Add to stock</button></div>
+          <div class="field"><label>&nbsp;</label><button class="btn ghost full" type="button" data-action="stock-received">+ Add to stock</button></div>
         </div>
         <div class="hint" id="prStockHint"></div>
-        <button class="btn accent full" id="btnStock" type="button" onclick="saveStock()" style="margin-top:12px" disabled>Save stock</button>
+        <button class="btn accent full" id="btnStock" type="button" data-action="stock-save" style="margin-top:12px" disabled>Save stock</button>
       </div>
       <div class="card">
         <h2>Simulation</h2>
@@ -50,12 +40,5 @@
     <div class="pcalcs" id="prCalcs"></div>
   </div>
 </main>
-<div id="overlay" class="overlay show" role="status" aria-live="polite">
-  <div class="spinner"></div>
-  <div id="overlayText">Loading…</div>
-</div>
-<div id="msg" class="hide"></div>
-<script src="lock.js?v=202612140405"></script>
-<script src="app.js?v=202612140405"></script>
 </body>
 </html>

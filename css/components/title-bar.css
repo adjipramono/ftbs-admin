@@ -1,0 +1,2 @@
+/* Page title row (title or back link on the left, actions on the right): see js/components/title-bar.js */
+.tb-actions { display: flex; gap: 8px; align-items: center; }
