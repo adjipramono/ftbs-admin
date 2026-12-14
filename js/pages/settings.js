@@ -1,12 +1,12 @@
 /* settings.html: every row of the Setting tab, editable; add new settings.
  * The tab is read as displayed text (e.g. "15%") so that what the admin sees and types matches the sheet;
  * values are written back as if typed, so "15%" is stored as 0.15 and "20" as a number. */
-import { T } from '../core/config.js?v=202612140422';
-import { $, actions } from '../core/dom.js?v=202612140422';
-import { esc, plural, txt } from '../core/format.js?v=202612140422';
-import { getData } from '../core/data.js?v=202612140422';
-import { readTabText, rowWrite, api, q } from '../core/sheets.js?v=202612140422';
-import { busy, toast } from '../core/ui.js?v=202612140422';
+import { T } from '../core/config.js?v=202612141007';
+import { $, actions } from '../core/dom.js?v=202612141007';
+import { esc, plural, txt } from '../core/format.js?v=202612141007';
+import { getData } from '../core/data.js?v=202612141007';
+import { readTabText, rowWrite, api, q } from '../core/sheets.js?v=202612141007';
+import { busy, toast } from '../core/ui.js?v=202612141007';
 
 let SET = [];
 const isCut = k => / cut$/i.test(String(k).trim());

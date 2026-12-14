@@ -15,6 +15,7 @@ so admins never have to open the sheet itself.
 | `products.html` | Stock, COGS and the price per platform; tap a product to open it |
 | `product.html` | One product (`?id=3`): edit stock, and set each platform's price with a calculator (fee from Settings, voucher and fee simulation, target margin, break-even) |
 | `settings.html` | View and edit every row of the **Setting** tab (Value column), add new settings |
+| `report.html` | Monthly report (Admin, password): Top Line, what to withdraw from each platform, Mid Line, OPEX & expenses, Production (typed in), Net Profit; **Compile & close** saves the month to the **Report** tab and locks its orders |
 | `vouchers.html` | Voucher list with usage (orders, customers, discount given, sales); edit type, value and status, activate/deactivate, add new |
 
 Every page has the same header (logo, navigation, **Admin** menu) and footer (the connected sheet,
@@ -51,6 +52,15 @@ Sheet **Share → General access: Restricted**, add each admin as **Editor**.
   Stock can also be set by hand on the product page.
 - Product prices saved on the product page update the Active row for that product + platform in **Product Pricing**,
   or add one if there is none. A fee % typed on the product page is only a simulation; real fees are changed in Settings.
+- **Monthly periods** come from **Start Month** and **End Month** in Setting (days of the month). With 26 and 25,
+  "December 2026" is 26 Nov – 25 Dec 2026 (a period is named after the month it ends in).
+- **Monthly report**: OPEX amounts and rates are the `OPEX …` rows in Setting (added with the default amounts the first
+  time the Reports page opens): MD salary and social media are the higher of their minimum or their % of gross profit.
+  Margins are a % of net sales. COGS uses the Product tab's current COGS, so close a month before changing COGS.
+  **Save draft** writes the month to the Report tab as Open; **Compile & close** is enabled once the period has ended,
+  Books and Packaging are filled in (0 is fine), every product sold has a COGS and every platform has a fee.
+  A closed month shows the figures saved then, and the app refuses to add, edit or delete orders dated in it
+  (edits made directly in the sheet are not blocked). To reopen a month, change its Status in the Report tab to Open.
 - Columns are matched by **header name**. You can move columns, but don't rename the headers.
 - Delete removes the row from the Order tab. Use the sheet's version history to recover it.
 

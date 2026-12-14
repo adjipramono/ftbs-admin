@@ -1,12 +1,13 @@
 /* edit.html?id=12: change or delete one order line (stock follows). */
-import { $, actions } from '../core/dom.js?v=202612140422';
-import { esc, rp, num, plural, same, idFrom } from '../core/format.js?v=202612140422';
-import { sISO, fracToHM, isoToSerial, hmToFrac } from '../core/dates.js?v=202612140422';
-import { D, priceFor, cutRate, voucherBy, discFor, prodName, custLabel, prodLabel } from '../core/data.js?v=202612140422';
-import { updateOrderLine, deleteOrderLine } from '../core/orders.js?v=202612140422';
-import { addDelta, stockMsg } from '../core/stock.js?v=202612140422';
-import { busy, toast, flash } from '../core/ui.js?v=202612140422';
-import { platformSeg } from '../components/segmented.js?v=202612140422';
+import { $, actions } from '../core/dom.js?v=202612141007';
+import { esc, rp, num, plural, same, idFrom } from '../core/format.js?v=202612141007';
+import { sISO, fracToHM, isoToSerial, hmToFrac } from '../core/dates.js?v=202612141007';
+import { D, priceFor, cutRate, voucherBy, discFor, prodName, custLabel, prodLabel } from '../core/data.js?v=202612141007';
+import { updateOrderLine, deleteOrderLine } from '../core/orders.js?v=202612141007';
+import { addDelta, stockMsg } from '../core/stock.js?v=202612141007';
+import { busy, toast, flash } from '../core/ui.js?v=202612141007';
+import { platformSeg } from '../components/segmented.js?v=202612141007';
+import { closedFor, keyLabel, rangeLabel } from '../core/periods.js?v=202612141007';
 
 let ED = null;
 
@@ -33,6 +34,14 @@ export function init() {
   $('eSiblings').innerHTML = sib.length ? `This order has ${plural(sib.length, 'other line')}: ${sib.map(x => `<a href="edit.html?id=${encodeURIComponent(x.id)}"><b>#${esc(x.id)}</b> ${esc(prodName(x.prodId))}</a>`).join(', ')}. Changes here apply to line #${esc(o.id)} only.` : '';
   $('eSiblings').classList.toggle('hide', !sib.length);
   recalc();
+  /* a line in a closed month is shown read-only */
+  const cp = closedFor(o.date);
+  if (cp) {
+    const n = document.createElement('div'); n.className = 'authbar';
+    n.textContent = `${keyLabel(cp.key)} (${rangeLabel(cp)}) is closed on the Reports page. This line can't be changed or deleted here.`;
+    $('eForm').before(n);
+    document.querySelectorAll('[data-action="edit-save"], [data-action="edit-delete"]').forEach(b => { b.disabled = true; });
+  }
 }
 function recalc() {
   const total = num($('eQty').value) * num($('eUnit').value), v = voucherBy($('eVoucher').value);
@@ -59,6 +68,8 @@ function stockNote() {
 async function submitEdit() {
   const c = D.cById[idFrom($('custSearch').value)], p = D.pById[idFrom($('prodInput').value)];
   if (!$('eDate').value) return toast('Enter the date.', true);
+  const cp = closedFor(isoToSerial($('eDate').value));
+  if (cp) return toast(`${keyLabel(cp.key)} is closed on the Reports page. Pick a date after ${rangeLabel(cp).split(' – ')[1]}.`, true);
   if (!c) return toast('Pick the customer from the list. New customers are added on the New order page.', true);
   if (!p) return toast('Pick the product from the list.', true);
   const qty = Math.round(num($('eQty').value)), unit = Math.round(num($('eUnit').value));

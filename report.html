@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reports · FTBS Order Admin</title>
+<meta name="theme-color" content="#2A4E2C">
+<link rel="stylesheet" href="css/app.css?v=202612141007">
+<script type="module" src="js/main.js?v=202612141007"></script>
+</head>
+<body data-page="report">
+<main class="wide">
+  <div data-component="title-bar" data-title="Monthly report" data-actions="refresh lock"></div>
+  <div class="card period rpnav">
+    <div class="pnav">
+      <button class="btn ghost" id="rpPrev" type="button" aria-label="Previous month" data-action="report-prev">‹</button>
+      <div class="plabel" id="rpLabel"></div>
+      <button class="btn ghost" id="rpNext" type="button" aria-label="Next month" data-action="report-next">›</button>
+    </div>
+    <div class="rprange" id="rpRange"></div>
+  </div>
+  <div class="authbar hide" id="rpWarn"></div>
+  <div class="kpis" id="rpKpis"></div>
+  <div class="dcols">
+    <div class="card"><h2>Top line</h2><div class="totals rpst" id="rpTop"></div></div>
+    <div class="card"><h2>Accounts receivable</h2><div class="hint" style="margin:-8px 0 8px">How much to withdraw from each platform: sales after discount − its cut.</div><div class="totals rpst" id="rpAr"></div></div>
+    <div class="card"><h2>Mid line</h2><div class="totals rpst" id="rpMid"></div></div>
+    <div class="card"><h2>OPEX &amp; expenses</h2><div class="totals rpst" id="rpOpex"></div>
+      <div class="hint">Amounts and rates are the “OPEX …” rows in <a href="settings.html"><b>Settings</b></a>.</div></div>
+    <div class="card"><h2>Production</h2>
+      <div class="grid keep">
+        <div class="field"><label for="rp_books">Books (Rp)</label><input id="rp_books" type="text" inputmode="numeric" placeholder="e.g. 1.250.000" autocomplete="off"></div>
+        <div class="field"><label for="rp_packaging">Packaging (Rp)</label><input id="rp_packaging" type="text" inputmode="numeric" placeholder="e.g. 300.000" autocomplete="off"></div>
+      </div>
+      <div class="totals rpst" id="rpProdTotal" style="margin-top:8px"></div>
+    </div>
+    <div class="card"><h2>Final</h2><div class="totals rpst" id="rpFinal"></div></div>
+  </div>
+  <div class="card"><h2>Close the month</h2><div id="rpChecks"></div></div>
+  <div class="card"><h2>Saved months</h2><div class="ptable" id="rpHist"></div></div>
+  <div class="actionbar rpbar"><div class="inner">
+    <div class="sum"><small id="rpBarLbl">Net profit</small><b id="rpNp">Rp0</b></div>
+    <button class="btn ghost sm" id="btnDraft" type="button" data-action="report-draft" disabled>Save draft</button>
+    <button class="btn accent" id="btnCompile" type="button" data-action="report-compile" disabled>Compile &amp; close</button>
+  </div></div>
+</main>
+</body>
+</html>

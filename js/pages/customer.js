@@ -1,13 +1,13 @@
 /* customer.html?id=12: one customer's figures, monthly spending, favourites and transaction log. */
-import { $, onResize } from '../core/dom.js?v=202612140422';
-import { esc, rp, plural, initials, dec, same } from '../core/format.js?v=202612140422';
-import { todayS, sDate, fmtD, monthStart, monthEnd, addMonths } from '../core/dates.js?v=202612140422';
-import { D, groupOrders, prodName } from '../core/data.js?v=202612140422';
-import { kpiTiles } from '../components/kpi-tiles.js?v=202612140422';
-import { barList } from '../components/bar-list.js?v=202612140422';
-import { trendChart, trendTable } from '../components/trend-chart.js?v=202612140422';
-import { orderCard } from '../components/order-card.js?v=202612140422';
-import { waLink } from '../components/icons.js?v=202612140422';
+import { $, onResize } from '../core/dom.js?v=202612141007';
+import { esc, rp, plural, initials, dec, same } from '../core/format.js?v=202612141007';
+import { todayS, sDate, fmtD, monthStart, monthEnd, addMonths } from '../core/dates.js?v=202612141007';
+import { D, groupOrders, prodName } from '../core/data.js?v=202612141007';
+import { kpiTiles } from '../components/kpi-tiles.js?v=202612141007';
+import { barList } from '../components/bar-list.js?v=202612141007';
+import { trendChart, trendTable } from '../components/trend-chart.js?v=202612141007';
+import { orderCard } from '../components/order-card.js?v=202612141007';
+import { waLink } from '../components/icons.js?v=202612141007';
 
 const CU = { year: 'all', G: [] };
 

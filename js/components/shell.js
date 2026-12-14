@@ -1,6 +1,6 @@
 /* The page shell shared by every page: "sign-in expired" bar, loading overlay and toast messages.
  * Plugs the real toast/busy into core/ui.js. */
-import { provideUi, takeFlash } from '../core/ui.js?v=202612140422';
+import { provideUi, takeFlash } from '../core/ui.js?v=202612141007';
 
 let msgEl, overlayEl, overlayText, authBar, toastTimer;
 

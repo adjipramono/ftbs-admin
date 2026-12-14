@@ -1,13 +1,16 @@
 /* new.html: platform, customer (existing or new), product lines, voucher, note → saved as order lines. */
-import { $, actions } from '../core/dom.js?v=202612140422';
-import { esc, rp, num, plural, same, waNum, idFrom } from '../core/format.js?v=202612140422';
-import { today, nowHM, isoToSerial, hmToFrac } from '../core/dates.js?v=202612140422';
-import { D, getData, priceFor, cutRate, voucherBy, discFor, allocate, prodName, custLabel, groupOrders } from '../core/data.js?v=202612140422';
-import { saveOrder } from '../core/orders.js?v=202612140422';
-import { stockMsg } from '../core/stock.js?v=202612140422';
-import { busy, toast } from '../core/ui.js?v=202612140422';
-import { platformSeg, segSet } from '../components/segmented.js?v=202612140422';
-import { fillDatalists } from '../components/datalists.js?v=202612140422';
+import { $, actions } from '../core/dom.js?v=202612141007';
+import { esc, rp, num, plural, same, waNum, idFrom } from '../core/format.js?v=202612141007';
+import { today, nowHM, isoToSerial, hmToFrac } from '../core/dates.js?v=202612141007';
+import { D, getData, priceFor, cutRate, voucherBy, discFor, allocate, prodName, custLabel, groupOrders } from '../core/data.js?v=202612141007';
+import { saveOrder } from '../core/orders.js?v=202612141007';
+import { stockMsg } from '../core/stock.js?v=202612141007';
+import { busy, toast } from '../core/ui.js?v=202612141007';
+import { platformSeg, segSet } from '../components/segmented.js?v=202612141007';
+import { fillDatalists } from '../components/datalists.js?v=202612141007';
+import { closedFor, keyLabel, rangeLabel } from '../core/periods.js?v=202612141007';
+
+const closedMsg = cp => `${keyLabel(cp.key)} (${rangeLabel(cp)}) is closed on the Reports page: orders can't be added to it. Pick a later date.`;
 
 const NF = { platform: '', lines: [] };
 
@@ -19,6 +22,7 @@ export function init() {
   $('custNew').addEventListener('change', toggleNewCust);
   $('prodInput').addEventListener('change', pickProd);
   $('voucherSel').addEventListener('change', render);
+  $('oDate').addEventListener('change', () => { const cp = $('oDate').value && closedFor(isoToSerial($('oDate').value)); if (cp) toast(closedMsg(cp), true); });
   actions({
     'line-add': addLine, 'order-save': submitNew,
     'line-step': el => stepLine(+el.dataset.i, +el.dataset.k),
@@ -106,6 +110,7 @@ function collect() {
   if (!NF.platform) throw new Error('Choose the platform.');
   const date = $('oDate').value, time = $('oTime').value;
   if (!date) throw new Error('Enter the order date.');
+  const cp = closedFor(isoToSerial(date)); if (cp) throw new Error(closedMsg(cp));
   let customer;
   if ($('custNew').checked) {
     const name = $('cName').value.trim(), phone = $('cPhone').value.trim().replace(/[\s-]/g, '');

@@ -1,0 +1,22 @@
+/* Monthly report: period navigation, statement blocks, close-the-month checklist */
+.rpnav { gap: 6px; }
+.rprange { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; font-size: 14px; color: var(--muted); text-align: center; }
+.rpst .r span:first-child small { display: block; font-size: 12px; color: var(--muted); }
+.rpst .r.big { font-size: 17px; }
+.rpst .r.big.neg span:last-child { color: var(--red); }
+.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.checks li { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; }
+.checks li::before { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 700 13px/1 var(--body); margin-top: 1px; }
+.checks li.ok::before { content: "✓"; background: var(--green-soft); color: var(--green); }
+.checks li.todo::before { content: "!"; background: var(--red-soft); color: var(--red); }
+.checks li.todo { font-weight: 600; }
+tr.trlink.on td { background: var(--pink-soft); }
+input:disabled { opacity: .75; }
+#rpKpis .kpi { min-width: 0; }
+#rpKpis .kpi b { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  #rpKpis .kpi b { font-size: 22px; }
+  .rpbar .inner { flex-wrap: wrap; }
+  .rpbar .sum { flex-basis: 100%; }
+  .rpbar .btn.accent { flex: 1; }
+}

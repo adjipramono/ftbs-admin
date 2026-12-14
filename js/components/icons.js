@@ -1,5 +1,5 @@
 /* Line icons used in the navigation, and the WhatsApp glyph. */
-import { waNum, esc } from '../core/format.js?v=202612140422';
+import { waNum, esc } from '../core/format.js?v=202612141007';
 export const ICONS = {
   dashboard: '<path d="M5 20V11M12 20V4M19 20v-6"/>',
   new: '<path d="M12 5v14M5 12h14"/>',
@@ -8,6 +8,7 @@ export const ICONS = {
   products: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H18v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M8 4v16M11 9h4"/>',
   settings: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
   vouchers: '<path d="M3 8.5V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v2.5a3.5 3.5 0 0 0 0 7V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2.5a3.5 3.5 0 0 0 0-7z"/><path d="M9.5 14.5l5-5M9.5 9.5h.01M14.5 14.5h.01"/>',
+  report: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9.5 17v-3M12.5 17v-6M15.5 17v-4"/>',
   admin: '<path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/><path d="M9 12l2 2 4-4"/>',
   sheet: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/>',
   out: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/>',

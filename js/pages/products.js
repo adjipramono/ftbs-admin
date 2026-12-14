@@ -1,9 +1,9 @@
 /* products.html: stock, sales, COGS and price per platform; a row opens the product page. */
-import { LOW_STOCK } from '../core/config.js?v=202612140422';
-import { $ } from '../core/dom.js?v=202612140422';
-import { esc, rp } from '../core/format.js?v=202612140422';
-import { todayS, inRange } from '../core/dates.js?v=202612140422';
-import { D, priceFor } from '../core/data.js?v=202612140422';
+import { LOW_STOCK } from '../core/config.js?v=202612141007';
+import { $ } from '../core/dom.js?v=202612141007';
+import { esc, rp } from '../core/format.js?v=202612141007';
+import { todayS, inRange } from '../core/dates.js?v=202612141007';
+import { D, priceFor } from '../core/data.js?v=202612141007';
 
 export function init() {
   $('pTable').addEventListener('click', e => { const tr = e.target.closest('tr[data-href]'); if (tr && !e.target.closest('a')) location.href = tr.dataset.href; });

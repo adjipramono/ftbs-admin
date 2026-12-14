@@ -1,13 +1,15 @@
 /* The app's view of the sheet: loaded once per page (getData) and shared by every module as D. */
-import { T, NEED } from './config.js?v=202612140422';
-import { num, frac, phoneShow } from './format.js?v=202612140422';
-import { toSerial, hmToFrac } from './dates.js?v=202612140422';
-import { readTabs } from './sheets.js?v=202612140422';
+import { T, NEED, REPORT_TAB } from './config.js?v=202612141007';
+import { num, frac, phoneShow } from './format.js?v=202612141007';
+import { toSerial, hmToFrac } from './dates.js?v=202612141007';
+import { readTabs, SHEET_IDS } from './sheets.js?v=202612141007';
 
 export let D = null;
 
 export async function getData() {
-  const DB = await readTabs(Object.values(T));
+  /* the Report tab (closed months) is read too when it exists */
+  const hasReport = REPORT_TAB in SHEET_IDS;
+  const DB = await readTabs(Object.values(T).concat(hasReport ? [REPORT_TAB] : []));
   const miss = [];
   Object.keys(NEED).forEach(t => NEED[t].forEach(h => { if (!DB[t].has(h)) miss.push(`${t} → ${h}`); }));
   if (miss.length) throw new Error('Missing columns (check the header text): ' + miss.join(', '));
@@ -35,7 +37,10 @@ export async function getData() {
   });
   const pById = {}, cById = {};
   products.forEach(p => pById[p.id] = p); customers.forEach(c => cById[c.id] = c);
-  D = { platforms, products, prices, vouchers, customers, orders, pById, cById };
+  /* every Setting row by name, as stored (numbers stay numbers, 15% is 0.15) */
+  const settings = {};
+  DB[T.set].rows.forEach(r => { settings[String(r.Config).trim()] = r.Value; });
+  D = { platforms, products, prices, vouchers, customers, orders, pById, cById, settings, report: hasReport ? DB[REPORT_TAB] : null };
   return D;
 }
 export const priceFor = (pid, plat) => D.prices[pid + '|' + plat];

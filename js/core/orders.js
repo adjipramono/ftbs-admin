@@ -1,10 +1,15 @@
 /* Writing orders to the Order tab (one row per product line), with the matching stock changes. */
-import { T, FMT } from './config.js?v=202612140422';
-import { txt, same, num } from './format.js?v=202612140422';
-import { readTabs, rowWrite, fmtReq, commit, api, SHEET_IDS } from './sheets.js?v=202612140422';
-import { voucherBy, discFor, allocate, cutRate } from './data.js?v=202612140422';
-import { stockPlan, addDelta } from './stock.js?v=202612140422';
-import { toast } from './ui.js?v=202612140422';
+import { T, FMT } from './config.js?v=202612141007';
+import { txt, same, num } from './format.js?v=202612141007';
+import { toSerial } from './dates.js?v=202612141007';
+import { readTabs, rowWrite, fmtReq, commit, api, SHEET_IDS } from './sheets.js?v=202612141007';
+import { voucherBy, discFor, allocate, cutRate } from './data.js?v=202612141007';
+import { stockPlan, addDelta } from './stock.js?v=202612141007';
+import { toast } from './ui.js?v=202612141007';
+import { assertOpen, REPORT_TAB } from './periods.js?v=202612141007';
+
+/* the tabs to re-read before a write, plus the Report tab (closed months) when it exists */
+const withReport = names => names.concat(REPORT_TAB in SHEET_IDS ? [REPORT_TAB] : []);
 
 function orderRowObj(o, r, p) {
   const L = h => o.L(h) + r;
@@ -23,7 +28,8 @@ function orderFmts(o, r) {
 
 /* p = {date, time, platform, customer:{id}|{name, phone}, lines:[{prodId, qty, unit}], voucher, note} */
 export async function saveOrder(p) {
-  const d = await readTabs([T.order, T.cust, T.prod]);
+  const d = await readTabs(withReport([T.order, T.cust, T.prod]));
+  assertOpen([p.date], d[REPORT_TAB]);
   const o = d[T.order], c = d[T.cust], writes = [], fmts = [];
   let custId = p.customer.id;
   if (!custId) {
@@ -50,15 +56,16 @@ export async function saveOrder(p) {
 }
 /* re-read the row and make sure it still holds this order line before changing it */
 async function freshRow(id, row) {
-  const d = await readTabs([T.order, T.prod]), o = d[T.order];
+  const d = await readTabs(withReport([T.order, T.prod])), o = d[T.order];
   const x = o.rows.find(r => same(r.ID, id));
   if (!x) throw new Error(`Order line #${id} is no longer in the sheet.`);
   if (row && x._row !== row) toast(`Order line #${id} moved to row ${x._row} in the sheet; using the new row.`);
-  return { o, r: x._row, x, prod: d[T.prod] };
+  return { o, r: x._row, x, prod: d[T.prod], report: d[REPORT_TAB] };
 }
 /* the old qty (as it is in the sheet now) goes back to the old product, the new qty comes off the new one */
 export async function updateOrderLine(id, row, p) {
-  const { o, r, x, prod } = await freshRow(id, row);
+  const { o, r, x, prod, report } = await freshRow(id, row);
+  assertOpen([toSerial(x.Date), p.date], report);
   const deltas = addDelta(addDelta({}, x['Product ID'], num(x.Qty)), p.prodId, -p.qty);
   const st = stockPlan(prod, deltas);
   await commit([rowWrite(o, r, orderRowObj(o, r, p))].concat(st.writes), orderFmts(o, r));
@@ -66,7 +73,8 @@ export async function updateOrderLine(id, row, p) {
 }
 /* stock back and row removed in one batch: both happen or neither */
 export async function deleteOrderLine(id, row) {
-  const { r, x, prod } = await freshRow(id, row);
+  const { r, x, prod, report } = await freshRow(id, row);
+  assertOpen([toSerial(x.Date)], report);
   const st = stockPlan(prod, addDelta({}, x['Product ID'], num(x.Qty)));
   await api(':batchUpdate', { requests: st.cells.concat([{ deleteDimension: { range: { sheetId: SHEET_IDS[T.order], dimension: 'ROWS', startIndex: r - 1, endIndex: r } } }]) });
   return st;
