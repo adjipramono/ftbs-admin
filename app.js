@@ -773,10 +773,10 @@ function renderCustomers() {
   if (CS.q) L = L.filter(c => (c.name + ' ' + c.phone + ' ' + c.platform).toLowerCase().includes(CS.q) || c.phone.replace(/\D/g, '').includes(CS.q.replace(/\D/g, '') || '§'));
   L.sort(CS.sort === 'name' ? (a, b) => a.name.localeCompare(b.name) : CS.sort === 'spend' ? (a, b) => b.v - a.v : (a, b) => (b.last || b.created || 0) - (a.last || a.created || 0));
   $('cCount').textContent = plural(L.length, 'customer');
-  $('cList').innerHTML = L.length ? L.map(c => `<div class="row"><a class="rowlink" href="customer.html?id=${encodeURIComponent(c.id)}"><div class="avatar">${esc(initials(c.name))}</div>
+  $('cList').innerHTML = L.length ? L.map(c => `<div class="row clink"><a class="rowlink" href="customer.html?id=${encodeURIComponent(c.id)}" aria-label="Open ${esc(c.name)}"><div class="avatar">${esc(initials(c.name))}</div>
     <div class="info"><b>${esc(c.name)}</b><small>${esc(c.phone || 'no phone')} · ${[...(c.plats.size ? c.plats : [c.platform])].filter(Boolean).map(esc).join(', ') || '—'}${c.last ? ' · last order ' + fmtD(c.last, { day: 'numeric', month: 'short', year: 'numeric' }) : ' · no orders yet'}</small></div>
     <div class="amt">${rp(c.v)}<small>${plural(c.n, 'order')}</small></div></a>
-    ${c.phone ? `<a class="wa" href="https://wa.me/${waNum(c.phone)}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(c.name)}">${WA_ICON}</a>` : ''}</div>`).join('')
+    ${c.phone ? `<a class="wa" href="https://wa.me/${waNum(c.phone)}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(c.name)}">${WA_ICON}</a>` : ''}<span class="chev" aria-hidden="true">›</span></div>`).join('')
     : '<div class="empty">No customers match.</div>';
 }
 
