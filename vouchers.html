@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vouchers · FTBS Order Admin</title>
+<meta name="theme-color" content="#2A4E2C">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Courier+Prime:wght@400;700&family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=202612140352">
+</head>
+<body data-page="vouchers">
+<header></header>
+<main>
+  <div class="authbar hide" id="authBar">
+    <span>Your Google sign-in expired.</span>
+    <button class="btn sm" type="button" onclick="signIn()">Sign in again</button>
+  </div>
+  <div class="title-row"><div class="title">Vouchers</div>
+    <div style="display:flex;gap:8px"><button class="btn ghost sm" type="button" onclick="refreshVouchers()">↻ Refresh</button>
+    <button class="btn ghost sm" type="button" onclick="lockPages()">🔒 Lock</button></div></div>
+  <div class="kpis" id="vKpis"></div>
+  <div class="field"><input id="vSearch" type="search" placeholder="Search voucher code" autocomplete="off"></div>
+  <div class="seg" id="vFilter" style="margin-bottom:12px">
+    <button type="button" data-v="all" class="on">All</button>
+    <button type="button" data-v="active">Active</button>
+    <button type="button" data-v="inactive">Inactive</button>
+  </div>
+  <div id="vList"></div>
+  <div class="card">
+    <h2>Add a voucher</h2>
+    <div class="grid">
+      <div class="field"><label for="vNewCode">Code</label><input id="vNewCode" placeholder="e.g. HEMAT10" autocomplete="off" autocapitalize="characters"></div>
+      <div class="field"><label for="vNewType">Discount type</label>
+        <select id="vNewType"><option value="pct">Percentage (% off)</option><option value="amt">Amount (Rp off)</option></select></div>
+    </div>
+    <div class="grid" style="margin-top:12px">
+      <div class="field"><label for="vNewValue" id="vNewValueLbl">Value (%)</label><input id="vNewValue" type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 10"></div>
+      <div class="field"><label for="vNewStatus">Status</label><select id="vNewStatus"><option value="active">Active</option><option value="inactive">Inactive</option></select></div>
+    </div>
+    <button class="btn accent full" type="button" onclick="addVoucher()" style="margin-top:12px">+ Add voucher</button>
+  </div>
+  <div class="note">Only Active vouchers can be picked on the New order page. Codes can't be renamed here because past orders refer to them; set the old one Inactive and add a new one instead.</div>
+</main>
+<div id="overlay" class="overlay show" role="status" aria-live="polite">
+  <div class="spinner"></div>
+  <div id="overlayText">Loading…</div>
+</div>
+<div id="msg" class="hide"></div>
+<script src="lock.js?v=202612140352"></script>
+<script src="app.js?v=202612140352"></script>
+</body>
+</html>

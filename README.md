@@ -14,6 +14,7 @@ so admins never have to open the sheet itself.
 | `customer.html` | One customer (`?id=12`): spend, orders, average order, profit, monthly chart, favourite products, platforms, vouchers, and their full transaction log |
 | `products.html` | Stock, COGS and the price per platform (read-only) |
 | `settings.html` | View and edit every row of the **Setting** tab (Value column), add new settings |
+| `vouchers.html` | Voucher list with usage (orders, customers, discount given, sales); edit type, value and status, activate/deactivate, add new |
 | `app.js`, `app.css` | Shared code and styles |
 
 There is no server. The browser signs in with Google and reads/writes the sheet through

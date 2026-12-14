@@ -320,3 +320,26 @@ select { background-image: linear-gradient(45deg, transparent 50%, var(--green) 
 .logmonth { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 16px 2px 8px; }
 .logmonth b { color: var(--ink); }
 .log { border-left: 3px solid var(--line); padding-left: 12px; margin-left: 4px; }
+
+/* Admin menu in the nav */
+.navbtn { font: 700 14px var(--body); color: #F3EAF0; background: transparent; border: 0; padding: 8px 13px; border-radius: 999px; display: flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; }
+.navbtn svg { width: 18px; height: 18px; }
+.navbtn .caret { font-size: 11px; opacity: .8; }
+.navbtn.on, .navbtn[aria-expanded="true"] { background: var(--pink); color: var(--green-dark); }
+.navmenu { position: fixed; z-index: 30; min-width: 190px; background: var(--green-dark); border: 1px solid rgba(237,164,209,.35); border-radius: 14px; padding: 6px; box-shadow: 0 14px 34px rgba(0,0,0,.28); display: flex; flex-direction: column; gap: 2px; }
+.navmenu[hidden] { display: none; }
+.navmenu a { font: 700 14px var(--body); color: #F3EAF0; padding: 10px 12px; border-radius: 10px; display: flex; align-items: center; gap: 8px; }
+.navmenu a svg { width: 18px; height: 18px; }
+.navmenu a:hover, .navmenu a:focus-visible { background: rgba(255,255,255,.1); outline: none; }
+.navmenu a.on { background: var(--pink); color: var(--green-dark); }
+@media (max-width: 640px) { .navbtn { padding: 7px 10px; font-size: 13px; gap: 4px; } .navbtn svg { width: 15px; height: 15px; } }
+
+/* vouchers */
+.vcard.off { opacity: .72; }
+.vh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.vcode { font: 700 18px var(--type); letter-spacing: .04em; background: var(--pink-soft); border: 1px dashed var(--pink); border-radius: 8px; padding: 2px 10px; }
+.vval { margin-left: auto; font: 400 24px/1 var(--display); white-space: nowrap; }
+.vstats { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); margin-top: 10px; }
+.vstats b { color: var(--ink); }
+.vedit { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.vbtns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }

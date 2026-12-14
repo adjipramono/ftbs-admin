@@ -312,8 +312,12 @@ const ICONS = {
   customers: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.5 3.5 5.2"/>',
   products: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H18v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M8 4v16M11 9h4"/>',
   settings: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+  vouchers: '<path d="M3 8.5V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v2.5a3.5 3.5 0 0 0 0 7V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2.5a3.5 3.5 0 0 0 0-7z"/><path d="M9.5 14.5l5-5M9.5 9.5h.01M14.5 14.5h.01"/>',
+  admin: '<path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/><path d="M9 12l2 2 4-4"/>',
 };
-const NAV = [['dashboard', 'Dashboard'], ['new', 'New order'], ['orders', 'Orders'], ['customers', 'Customers'], ['products', 'Products'], ['settings', 'Settings']];
+const NAV = [['dashboard', 'Dashboard'], ['new', 'New order'], ['orders', 'Orders'], ['customers', 'Customers']];
+/* password-locked pages, grouped under the Admin menu */
+const ADMIN_NAV = [['products', 'Products'], ['vouchers', 'Vouchers'], ['settings', 'Settings']];
 function renderHeader(page) {
   const h = document.querySelector('header'); if (!h) return;
   const active = page === 'edit' ? 'orders' : page === 'customer' ? 'customers' : page;
@@ -321,9 +325,34 @@ function renderHeader(page) {
     <a class="logo" href="dashboard.html"><div class="badge"><span>ftbs</span></div>
       <div class="wordmark">fill the blank space.<small>Order Admin</small></div></a>
     ${page === 'index' ? '' : `<button class="acct" type="button" onclick="signOut()">Sign out<small id="sheetName"></small></button>
-    <nav>${NAV.map(([k, t]) => `<a href="${k}.html"${k === active ? ' class="on" aria-current="page"' : ''}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${t}</a>`).join('')}</nav>`}`;
+    <nav>${NAV.map(([k, t]) => navLink(k, t, active)).join('')}
+      <button type="button" class="navbtn${ADMIN_NAV.some(([k]) => k === active) ? ' on' : ''}" id="adminBtn" aria-haspopup="true" aria-expanded="false" aria-controls="adminMenu" onclick="toggleAdminMenu()">
+      ${navIcon('admin')}Admin<span class="caret" aria-hidden="true">▾</span></button></nav>
+    <div class="navmenu" id="adminMenu" hidden>${ADMIN_NAV.map(([k, t]) => navLink(k, t, active)).join('')}</div>`}`;
+  /* on phones the nav scrolls sideways: bring the current page's item into view */
+  const nav = h.querySelector('nav'), on = nav && nav.querySelector('.on');
+  if (on && on.offsetLeft + on.offsetWidth > nav.clientWidth) nav.scrollLeft = on.offsetLeft + on.offsetWidth - nav.clientWidth + 16;
+  if (nav) nav.addEventListener('scroll', () => toggleAdminMenu(false), { passive: true });
 }
+const navIcon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`;
+const navLink = (k, t, active) => `<a href="${k}.html"${k === active ? ' class="on" aria-current="page"' : ''}>${navIcon(k)}${t}</a>`;
+/* the menu is fixed-positioned under the button: the nav scrolls sideways on phones and would clip it */
+function toggleAdminMenu(open) {
+  const m = $('adminMenu'), b = $('adminBtn'); if (!m || !b) return;
+  open = typeof open === 'boolean' ? open : m.hidden;
+  m.hidden = !open; b.setAttribute('aria-expanded', String(open));
+  if (!open) return;
+  const r = b.getBoundingClientRect();
+  m.style.top = Math.round(r.bottom + 6) + 'px';
+  m.style.left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - m.offsetWidth - 8))) + 'px';
+  const first = m.querySelector('a'); if (first) first.focus({ preventScroll: true });
+}
+document.addEventListener('click', e => { if (!e.target.closest('#adminMenu, #adminBtn')) toggleAdminMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('adminMenu') && !$('adminMenu').hidden) { toggleAdminMenu(false); $('adminBtn').focus(); } });
+/* close when the page scrolls or the width changes (not on the height change when a phone's address bar hides) */
+window.addEventListener('scroll', () => toggleAdminMenu(false), { passive: true });
+let navW = window.innerWidth;
+window.addEventListener('resize', () => { if (window.innerWidth !== navW) { navW = window.innerWidth; toggleAdminMenu(false); } });
 function toast(t, err) {
   const m = $('msg'); if (!m) return; m.textContent = t; m.classList.toggle('err', !!err); m.classList.remove('hide');
   clearTimeout(toast.t); toast.t = setTimeout(() => m.classList.add('hide'), err ? 7000 : 3500);
@@ -370,7 +399,7 @@ function connect() {
 }
 function goNext() {
   const n = new URLSearchParams(location.search).get('next') || '';
-  const ok = /^(dashboard|new|orders|edit|customers|customer|products|settings)\.html(\?[\w=&%.-]*)?$/.test(n);
+  const ok = /^(dashboard|new|orders|edit|customers|customer|products|settings|vouchers)\.html(\?[\w=&%.-]*)?$/.test(n);
   busy(true, 'Loading…');
   location.replace(ok ? n : 'dashboard.html');
 }
@@ -880,6 +909,148 @@ function renderCustomerLog(years) {
     <div class="log">${gs.map(g => orderCard(g, { forCustomer: true, gap: gap.get(g) })).join('')}</div>`).join('');
 }
 
+/* ================= vouchers ================= */
+/* The Voucher tab is read as displayed text to edit it and to detect changes made in the sheet meanwhile;
+ * new values follow the words the tab already uses for Discount Type and Status. Values are written as numbers
+ * (10% as 0.1, with a percent format) so they read the same whatever the sheet's locale. */
+const VC = { q: '', f: 'all', open: null, rows: [], words: {} };
+const vKey = s => String(s || '').trim().toUpperCase();
+async function readVoucherText() {
+  const r = await api(`/values/${encodeURIComponent(q(T.voucher))}?valueRenderOption=FORMATTED_VALUE`);
+  return buildTab(T.voucher, r.values || [[]]);
+}
+const vFmt = (t, row, type) => fmtReq(t, row, 'Value', type === 'pct' ? { type: 'PERCENT', pattern: '0.##%' } : FMT.rp);
+const vSnap = x => [x['Discount Type'], x.Value, x.Status].map(v => String(v == null ? '' : v).trim()).join('|');
+async function loadVouchers() {
+  const t = await readVoucherText();
+  const types = t.rows.map(x => String(x['Discount Type']).trim()).filter(Boolean);
+  const stats = t.rows.map(x => String(x.Status).trim()).filter(Boolean);
+  VC.words = { pct: types.find(s => /percent/i.test(s)) || 'Percentage', amt: types.find(s => !/percent/i.test(s)) || 'Amount',
+    active: 'Active', inactive: stats.find(s => s !== 'Active') || 'Inactive' };
+  const extra = t.headers.filter(h => h && !NEED[T.voucher].includes(h) && h !== 'ID');
+  VC.hasId = t.has('ID');
+  VC.rows = t.rows.map(x => {
+    const v = voucherBy(x.Code) || { type: /percent/i.test(x['Discount Type']) ? 'pct' : 'amt', value: 0, active: String(x.Status) === 'Active' };
+    return { code: String(x.Code).trim(), type: v.type, value: v.value, active: String(x.Status).trim() === 'Active', status: String(x.Status).trim(),
+      snap: vSnap(x), info: extra.map(h => x[h] !== '' && x[h] != null ? `${h}: ${x[h]}` : '').filter(Boolean).join(' · ') };
+  });
+  renderVouchers();
+}
+function voucherUsage() {
+  const u = {};
+  groupOrders(D.orders).forEach(g => {
+    [...new Set(g.lines.map(o => vKey(o.voucher)).filter(Boolean))].forEach(k => {
+      const x = u[k] = u[k] || { n: 0, disc: 0, sales: 0, last: 0, cust: new Set() };
+      x.n++; x.disc += g.lines.filter(o => vKey(o.voucher) === k).reduce((a, o) => a + o.disc, 0);
+      x.sales += g.after; x.last = Math.max(x.last, g.date || 0); x.cust.add(String(g.custId));
+    });
+  });
+  return u;
+}
+const vLabel = v => v.type === 'pct' ? `${dec(v.value * 100)}% off` : `${rp(v.value)} off`;
+function renderVouchers() {
+  const u = voucherUsage(), all = groupOrders(D.orders);
+  const withV = all.filter(g => g.lines.some(o => o.voucher)).length;
+  const totalDisc = D.orders.reduce((a, o) => a + (o.voucher ? o.disc : 0), 0);
+  const top = Object.entries(u).sort((a, b) => b[1].n - a[1].n)[0];
+  $('vKpis').innerHTML = [
+    ['Active vouchers', VC.rows.filter(v => v.active).length, `<span class="d">of ${VC.rows.length} in the sheet</span>`],
+    ['Orders with voucher', withV, `<span class="d">${all.length ? Math.round(withV / all.length * 100) : 0}% of all orders</span>`],
+    ['Discount given', rp(totalDisc), '<span class="d">all time</span>'],
+    ['Most used', top ? esc(top[0]) : '—', top ? `<span class="d">${plural(top[1].n, 'order')}</span>` : '<span class="d">no use yet</span>'],
+  ].map(([k, v, d]) => `<div class="kpi"><small>${k}</small><b>${v}</b>${d}</div>`).join('');
+
+  let L = VC.rows.slice();
+  if (VC.f !== 'all') L = L.filter(v => VC.f === 'active' ? v.active : !v.active);
+  if (VC.q) L = L.filter(v => v.code.toLowerCase().includes(VC.q));
+  L.sort((a, b) => (b.active - a.active) || ((u[vKey(b.code)] || {}).n || 0) - ((u[vKey(a.code)] || {}).n || 0) || a.code.localeCompare(b.code));
+  $('vList').innerHTML = L.length ? L.map(v => {
+    const x = u[vKey(v.code)], open = VC.open === v.code, c = esc(v.code), jc = esc(JSON.stringify(v.code));
+    return `<div class="card vcard${v.active ? '' : ' off'}">
+      <div class="vh"><span class="vcode">${c}</span><span class="pill ${v.active ? 'ok' : ''}">${esc(v.status || 'No status')}</span>
+        <span class="vval">${vLabel(v)}</span></div>
+      <div class="vstats">${x ? `<span>Used in <b>${plural(x.n, 'order')}</b></span><span>by <b>${plural(x.cust.size, 'customer')}</b></span>
+        <span>Discount given <b>${rp(x.disc)}</b></span><span>Sales <b>${rp(x.sales)}</b></span>
+        <span>Last used <b>${fmtD(x.last, { day: 'numeric', month: 'short', year: 'numeric' })}</b></span>` : '<span>Not used yet</span>'}</div>
+      ${v.info ? `<div class="hint">${esc(v.info)}</div>` : ''}
+      ${open ? `<div class="vedit">
+        <div class="grid keep">
+          <div class="field"><label for="veType">Discount type</label><select id="veType" onchange="vTypeLbl('veType','veValueLbl')">
+            <option value="pct"${v.type === 'pct' ? ' selected' : ''}>Percentage (% off)</option><option value="amt"${v.type === 'amt' ? ' selected' : ''}>Amount (Rp off)</option></select></div>
+          <div class="field"><label for="veValue" id="veValueLbl">${v.type === 'pct' ? 'Value (%)' : 'Value (Rp)'}</label>
+            <input id="veValue" type="number" inputmode="decimal" min="0" step="any" value="${v.type === 'pct' ? Math.round(v.value * 10000) / 100 : v.value}"></div>
+        </div>
+        <div class="field" style="margin-top:12px"><label for="veStatus">Status</label><select id="veStatus">
+          <option value="active"${v.active ? ' selected' : ''}>Active</option><option value="inactive"${v.active ? '' : ' selected'}>Inactive</option></select></div>
+        <div class="vbtns"><button class="btn ghost sm" type="button" onclick="editVoucher(null)">Cancel</button>
+          <button class="btn accent sm" type="button" onclick='saveVoucher(${jc})'>Save</button></div></div>`
+      : `<div class="vbtns"><button class="btn ghost sm" type="button" onclick='editVoucher(${jc})'>Edit</button>
+          <button class="btn ${v.active ? 'danger' : 'accent'} sm" type="button" onclick='toggleVoucher(${jc})'>${v.active ? 'Deactivate' : 'Activate'}</button></div>`}
+    </div>`;
+  }).join('') : `<div class="card empty">${VC.rows.length ? 'No vouchers match.' : 'The Voucher tab has no vouchers yet.'}</div>`;
+}
+function vTypeLbl(sel, lbl) { $(lbl).textContent = $(sel).value === 'pct' ? 'Value (%)' : 'Value (Rp)'; }
+function initVouchers() {
+  $('vSearch').addEventListener('input', () => { VC.q = $('vSearch').value.trim().toLowerCase(); renderVouchers(); });
+  onSeg($('vFilter'), v => { VC.f = v; renderVouchers(); });
+  $('vNewType').addEventListener('change', () => vTypeLbl('vNewType', 'vNewValueLbl'));
+}
+function editVoucher(code) { VC.open = code; renderVouchers(); if (code && $('veValue')) $('veValue').focus(); }
+/* value typed by the admin -> what is written to the sheet, or an error */
+function vValue(type, raw) {
+  const n = Number(String(raw).replace(',', '.'));
+  if (String(raw).trim() === '' || !isFinite(n)) return { err: 'Enter the discount value.' };
+  if (type === 'pct') return n > 0 && n < 100 ? { val: Math.round(n * 100) / 10000 } : { err: 'A percentage voucher must be more than 0% and less than 100%.' };
+  return n >= 1 && Number.isInteger(n) ? { val: n } : { err: 'An amount voucher must be a whole number of Rupiah, e.g. 20000.' };
+}
+/* re-read the tab, find the voucher by code and make sure nobody changed it in the sheet meanwhile */
+async function voucherWrite(code, changes, okMsg, type) {
+  const v = VC.rows.find(x => x.code === code);
+  busy(true, 'Saving voucher…');
+  try {
+    const t = await readVoucherText(), x = t.rows.find(r => vKey(r.Code) === vKey(code));
+    if (!x) throw new Error(`Voucher ${code} is no longer in the sheet.`);
+    if (v && vSnap(x) !== v.snap) { await getData(); await loadVouchers(); throw new Error(`${code} was changed in the sheet meanwhile. The current values are shown now; try again.`); }
+    const data = Object.entries(changes).map(([h, val]) => ({ range: `${q(T.voucher)}!${t.L(h)}${x._row}`, values: [[val]] }));
+    await commit(data, type ? [vFmt(t, x._row, type)] : []);
+    VC.open = null;
+    await getData(); await loadVouchers();
+    toast(okMsg);
+  } catch (e) { if (!e.auth) toast(e.message, true); }
+  finally { busy(false); }
+}
+function saveVoucher(code) {
+  const type = $('veType').value, r = vValue(type, $('veValue').value);
+  if (r.err) return toast(r.err, true);
+  voucherWrite(code, { 'Discount Type': txt(VC.words[type]), 'Value': r.val, 'Status': txt(VC.words[$('veStatus').value]) }, `${code} saved.`, type);
+}
+function toggleVoucher(code) {
+  const v = VC.rows.find(x => x.code === code); if (!v) return;
+  if (v.active && !confirm(`Deactivate ${code}? It can no longer be picked for new orders. Past orders keep it.`)) return;
+  voucherWrite(code, { 'Status': txt(VC.words[v.active ? 'inactive' : 'active']) }, `${code} is now ${v.active ? 'inactive' : 'active'}.`);
+}
+async function addVoucher() {
+  const code = $('vNewCode').value.trim().toUpperCase().replace(/\s+/g, ''), type = $('vNewType').value;
+  if (!/^[A-Z0-9_-]{2,30}$/.test(code)) return toast('Use 2–30 letters, numbers, - or _ for the code, e.g. HEMAT10.', true);
+  const r = vValue(type, $('vNewValue').value); if (r.err) return toast(r.err, true);
+  busy(true, 'Adding voucher…');
+  try {
+    const t = await readVoucherText();
+    if (t.rows.some(x => vKey(x.Code) === code)) throw new Error(`${code} already exists.`);
+    const row = t.free(1)[0], obj = { 'Code': txt(code), 'Discount Type': txt(VC.words[type]), 'Value': r.val, 'Status': txt(VC.words[$('vNewStatus').value]) };
+    if (t.has('ID')) obj.ID = t.nextId();
+    await commit([rowWrite(t, row, obj)], [vFmt(t, row, type)]);
+    ['vNewCode', 'vNewValue'].forEach(i => $(i).value = '');
+    await getData(); await loadVouchers();
+    toast(`${code} added.`);
+  } catch (e) { if (!e.auth) toast(e.message, true); }
+  finally { busy(false); }
+}
+async function refreshVouchers() {
+  busy(true, 'Reloading from the sheet…');
+  try { await getData(); await loadVouchers(); } catch (e) { if (!e.auth) toast(e.message, true); } finally { busy(false); }
+}
+
 /* ================= products ================= */
 function renderProducts() {
   const plats = D.platforms.map(p => p.name), f = todayS() - 29, sold = {};
@@ -1008,7 +1179,7 @@ async function refreshSettings() {
  * lock.js (made by scripts/make-lock.mjs from .env) holds a value encrypted with a key derived from the password.
  * The page opens when the typed password decrypts it. This only keeps the pages away from other admins:
  * anyone who can edit the sheet can still change it there. */
-const LOCKED = ['settings', 'products'];
+const LOCKED = ['settings', 'products', 'vouchers'];
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const lockTag = () => typeof LOCK === 'object' && LOCK ? LOCK.data : '';
 const isUnlocked = () => !!lockTag() && sessionStorage.getItem('ftbs_unlock') === lockTag();
@@ -1082,6 +1253,7 @@ async function boot() {
     if (PAGE === 'new') { initNew(); afterLoadNew(); }
     if (PAGE === 'edit') openEdit();
     if (PAGE === 'settings') { initSettings(); await loadSettings(); }
+    if (PAGE === 'vouchers') { initVouchers(); await loadVouchers(); }
     afterLoad();
   } catch (e) {
     if (!e.auth) toast(e.message || String(e), true);
