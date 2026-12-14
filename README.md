@@ -12,7 +12,8 @@ so admins never have to open the sheet itself.
 | `edit.html` | Edit or delete one order line (`?id=12`) |
 | `customers.html` | Customer list with order count, spend, last order, WhatsApp button; tap a customer to open their page |
 | `customer.html` | One customer (`?id=12`): spend, orders, average order, profit, monthly chart, favourite products, platforms, vouchers, and their full transaction log |
-| `products.html` | Stock, COGS and the price per platform (read-only) |
+| `products.html` | Stock, COGS and the price per platform; tap a product to open it |
+| `product.html` | One product (`?id=3`): edit stock, and set each platform's price with a calculator (fee from Settings, voucher and fee simulation, target margin, break-even) |
 | `settings.html` | View and edit every row of the **Setting** tab (Value column), add new settings |
 | `vouchers.html` | Voucher list with usage (orders, customers, discount given, sales); edit type, value and status, activate/deactivate, add new |
 | `app.js`, `app.css` | Shared code and styles |
@@ -42,7 +43,9 @@ Sheet **Share → General access: Restricted**, add each admin as **Editor**.
   (also add Lazada prices in Product Pricing).
 - **Total Price** and **Total Price After Discount** are written as formulas.
 - New customers go to the **Customer** tab, with the phone stored as text so the leading 0 is kept.
-- Stock is **not** changed by the app yet. Low stock is read from the Product tab.
+- Saving an order does **not** change stock. Stock is set on the product page (writes the Product tab's Stock).
+- Product prices saved on the product page update the Active row for that product + platform in **Product Pricing**,
+  or add one if there is none. A fee % typed on the product page is only a simulation; real fees are changed in Settings.
 - Columns are matched by **header name**. You can move columns, but don't rename the headers.
 - Delete removes the row from the Order tab. Use the sheet's version history to recover it.
 
