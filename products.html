@@ -19,7 +19,8 @@
     <button class="btn sm" type="button" onclick="signIn()">Sign in again</button>
   </div>
   <div class="title-row"><div class="title">Products</div>
-    <button class="btn ghost sm" type="button" onclick="refresh()">↻ Refresh</button></div>
+    <div style="display:flex;gap:8px"><button class="btn ghost sm" type="button" onclick="refresh()">↻ Refresh</button>
+    <button class="btn ghost sm" type="button" onclick="lockPages()">🔒 Lock</button></div></div>
   <div class="card ptable" id="pTable"></div>
   <div class="note" id="pNote"></div>
 </main>
@@ -28,6 +29,7 @@
   <div id="overlayText">Loading…</div>
 </div>
 <div id="msg" class="hide"></div>
+<script src="lock.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

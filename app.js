@@ -93,7 +93,7 @@ function signIn(then) {
 function signOut() {
   if (token && window.google && google.accounts) google.accounts.oauth2.revoke(token, () => {});
   token = null; tokenExp = 0;
-  ['ftbs_token', 'ftbs_ids', 'ftbs_draft'].forEach(k => sessionStorage.removeItem(k));
+  ['ftbs_token', 'ftbs_ids', 'ftbs_draft', 'ftbs_unlock'].forEach(k => sessionStorage.removeItem(k));
   location.href = 'index.html';
 }
 function needAuth() {
@@ -893,6 +893,51 @@ async function refreshSettings() {
   try { await getData(); await loadSettings(); } catch (e) { if (!e.auth) toast(e.message, true); } finally { busy(false); }
 }
 
+/* ================= page lock (Settings, Products) =================
+ * lock.js (made by scripts/make-lock.mjs from .env) holds a value encrypted with a key derived from the password.
+ * The page opens when the typed password decrypts it. This only keeps the pages away from other admins:
+ * anyone who can edit the sheet can still change it there. */
+const LOCKED = ['settings', 'products'];
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const lockTag = () => typeof LOCK === 'object' && LOCK ? LOCK.data : '';
+const isUnlocked = () => !!lockTag() && sessionStorage.getItem('ftbs_unlock') === lockTag();
+async function tryPassword(pw) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: unb64(LOCK.salt), iterations: LOCK.iter }, base,
+    { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  try {
+    const out = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(LOCK.iv) }, key, unb64(LOCK.data));
+    return new TextDecoder().decode(out) === 'ftbs-unlock-v1';
+  } catch (e) { return false; }
+}
+/* shows the password card in place of the page; resolves once the right password is entered */
+function askPassword() {
+  const main = document.querySelector('main'), box = document.createElement('main');
+  main.classList.add('hide');
+  const ready = !!lockTag() && window.crypto && crypto.subtle;
+  box.innerHTML = `<div class="setup"><div class="title">${esc(document.title.split(' · ')[0])} is locked</div><div class="card">
+    ${ready ? `<form id="lockForm"><p>Enter the admin password to open this page.</p>
+      <label for="lockPw">Password</label><input id="lockPw" type="password" autocomplete="current-password" required>
+      <button class="btn accent" type="submit">Unlock</button></form>
+      <div class="note">Stays unlocked until you close this tab or sign out.</div>`
+    : `<p>The page lock isn’t set up. The site owner needs to run <code>node scripts/make-lock.mjs</code> and publish <code>lock.js</code>.</p>`}
+    </div></div>`;
+  main.before(box);
+  busy(false);
+  if (!ready) return new Promise(() => {});
+  $('lockPw').focus();
+  return new Promise(res => $('lockForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Checking…';
+    const ok = await tryPassword($('lockPw').value).catch(() => false);
+    btn.disabled = false; btn.textContent = 'Unlock';
+    if (!ok) { $('lockPw').value = ''; $('lockPw').focus(); return toast('Wrong password.', true); }
+    try { sessionStorage.setItem('ftbs_unlock', lockTag()); } catch (e2) {}
+    box.remove(); main.classList.remove('hide'); res();
+  }));
+}
+function lockPages() { sessionStorage.removeItem('ftbs_unlock'); location.reload(); }
+
 /* ================= boot ================= */
 function afterLoad() {
   if (PAGE === 'dashboard') renderDash();
@@ -913,6 +958,7 @@ async function boot() {
     return location.replace('index.html?next=' + encodeURIComponent(here));
   }
   try { const c = JSON.parse(sessionStorage.getItem('ftbs_ids') || 'null'); if (c) $('sheetName').textContent = c.title; } catch (e) {}
+  if (LOCKED.includes(PAGE) && !isUnlocked()) await askPassword();
   busy(true, PAGE === 'edit' ? 'Opening order…' : 'Loading data from the sheet…');
   try {
     $('sheetName').textContent = await loadSheetIds();
