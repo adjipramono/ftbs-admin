@@ -10,7 +10,8 @@ so admins never have to open the sheet itself.
 | `new.html` | New order: platform, customer (existing or new), several products, voucher, note |
 | `orders.html` | Orders by day/week/month/range, filter by platform, search, Edit links |
 | `edit.html` | Edit or delete one order line (`?id=12`) |
-| `customers.html` | Customer list with order count, spend, last order, WhatsApp button |
+| `customers.html` | Customer list with order count, spend, last order, WhatsApp button; tap a customer to open their page |
+| `customer.html` | One customer (`?id=12`): spend, orders, average order, profit, monthly chart, favourite products, platforms, vouchers, and their full transaction log |
 | `products.html` | Stock, COGS and the price per platform (read-only) |
 | `settings.html` | View and edit every row of the **Setting** tab (Value column), add new settings |
 | `app.js`, `app.css` | Shared code and styles |

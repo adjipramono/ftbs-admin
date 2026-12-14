@@ -297,3 +297,18 @@ select { background-image: linear-gradient(45deg, transparent 50%, var(--green) 
 .srow input { margin: 0; }
 .srow.changed input { border-color: var(--accent); background: var(--green-soft); }
 @media (max-width: 640px) { .srow { grid-template-columns: 1fr; gap: 6px; } }
+
+/* customer detail */
+.rowlink { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
+.rowlink:hover .info b { text-decoration: underline; }
+.order .oh a.cust:hover b { text-decoration: underline; }
+.order .oh .gap { font-size: 13px; color: var(--muted); font-weight: 600; }
+.cuhead { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.cuhead .info { flex: 1; min-width: 200px; }
+.cuhead .nm { font-family: var(--display); font-size: 30px; line-height: 1.1; }
+.cuhead small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.cuhead .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.avatar.lg { width: 56px; height: 56px; font-size: 19px; }
+.logmonth { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 16px 2px 8px; }
+.logmonth b { color: var(--ink); }
+.log { border-left: 3px solid var(--line); padding-left: 12px; margin-left: 4px; }

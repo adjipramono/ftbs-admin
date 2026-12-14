@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Customer · FTBS Order Admin</title>
+<meta name="theme-color" content="#2A4E2C">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Courier+Prime:wght@400;700&family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-page="customer">
+<header></header>
+<main class="wide">
+  <div class="authbar hide" id="authBar">
+    <span>Your Google sign-in expired.</span>
+    <button class="btn sm" type="button" onclick="signIn()">Sign in again</button>
+  </div>
+  <div class="title-row"><a class="btn ghost sm" href="customers.html">‹ Customers</a>
+    <button class="btn ghost sm" type="button" onclick="refresh()">↻ Refresh</button></div>
+  <div id="cuBody">
+    <div class="card cuhead" id="cuHead"></div>
+    <div class="kpis" id="cuKpis"></div>
+    <div class="subkpis" id="cuSub"></div>
+    <div class="card">
+      <h2>Spending by month</h2>
+      <div class="chart" id="cuTrend"></div>
+      <details class="tbl"><summary>Show as table</summary><div id="cuTrendTbl"></div></details>
+    </div>
+    <div class="dcols">
+      <div class="card"><h2>Favourite products</h2><div id="cuProds"></div></div>
+      <div>
+        <div class="card"><h2>Platforms</h2><div id="cuPlat"></div></div>
+        <div class="card"><h2>Vouchers used</h2><div id="cuVouch"></div></div>
+      </div>
+    </div>
+    <div class="title-row" style="margin-top:8px"><div class="title">Transaction log</div><span class="pill" id="cuLogCount"></span></div>
+    <div class="chips" id="cuYears" style="margin-bottom:12px"></div>
+    <div id="cuLog"></div>
+  </div>
+</main>
+<div id="overlay" class="overlay show" role="status" aria-live="polite">
+  <div class="spinner"></div>
+  <div id="overlayText">Loading…</div>
+</div>
+<div id="msg" class="hide"></div>
+<script src="app.js"></script>
+</body>
+</html>
