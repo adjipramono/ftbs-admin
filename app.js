@@ -1,7 +1,7 @@
 /* ================= CONFIG =================
  * OAuth Client ID (Google Cloud → Google Auth Platform → Clients). Public by design:
  * it only works on the website addresses you allowed there (e.g. https://adjipramono.github.io). */
-const CLIENT_ID = '72170103490-9u4j58d7er0rluoaimmank28706uera0.apps.googleusercontent.com';
+const CLIENT_ID = '511436192430-hk277ji2j1r6skkipop55ecg8co00eui.apps.googleusercontent.com';
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
 /* the sheet suggested on the sign-in page (the admin can paste another one) */
 const DEFAULT_SHEET = '1LnK6VHUF5ka1GKlLfDOqO9WUCtnSimMNd-6OtiA2Du4';

@@ -19,26 +19,12 @@ the Google Sheets API. Only Google accounts the sheet is shared with (as Editor)
 
 ## Setup (about 10 minutes)
 
-### 1. OAuth Client ID
-`app.js` already has the Client ID of your Scooter Jam Admin project. It works for any page on
-`https://adjipramono.github.io`, so if you host this there you can skip this step. The only
-thing you'll notice is that Google's sign-in screen says "Scooter Jam Admin".
-
-For a separate FTBS app name, do this in https://console.cloud.google.com:
-1. Create a project (e.g. `FTBS Admin`) → **APIs & Services → Library** → enable **Google Sheets API**.
-2. **Google Auth Platform**: Branding (app name `FTBS Admin`), Audience **External / Testing**,
-   add every admin's Gmail under **Test users**, Data access scope `https://www.googleapis.com/auth/spreadsheets`.
-3. **Clients → Create client → Web application**, Authorized JavaScript origin `https://adjipramono.github.io`.
-4. Paste the Client ID into `app.js` (`const CLIENT_ID = '...'`).
-
-Either way, each admin's Gmail must be listed under **Test users** of the project you use.
-
-### 2. Publish on GitHub Pages
+### 1. Publish on GitHub Pages
 1. Create a repository (e.g. `ftbs-admin`) and upload all these files to the root.
 2. **Settings → Pages → Deploy from a branch → `main` / root → Save**.
 3. Live at `https://adjipramono.github.io/ftbs-admin/`.
 
-### 3. Share the sheet
+### 2. Share the sheet
 Sheet **Share → General access: Restricted**, add each admin as **Editor**.
 
 ## How saving works
