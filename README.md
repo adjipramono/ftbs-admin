@@ -12,8 +12,8 @@ so admins never have to open the sheet itself.
 | `edit.html` | Edit or delete one order line (`?id=12`) |
 | `customers.html` | Customer list with order count, spend, last order, WhatsApp button; tap a customer to open their page |
 | `customer.html` | One customer (`?id=12`): spend, orders, average order, profit, monthly chart, favourite products, platforms, vouchers, and their full transaction log |
-| `products.html` | Stock, COGS and the price per platform; tap a product to open it |
-| `product.html` | One product (`?id=3`): edit stock and COGS per unit, and set each platform's price with a calculator (fee from Settings, voucher and fee simulation, target margin, break-even) |
+| `products.html` | Stock, COGS and the price per platform; tap a product to open it; **+ Add product** (name, category, type, COGS, starting stock; the SKU comes from the sheet's formula), then set its prices on the product page |
+| `product.html` | One product (`?id=3`): edit category, type, stock and COGS per unit, and set each platform's price with a calculator (fee from Settings, voucher and fee simulation, target margin, break-even) |
 | `settings.html` | View and edit every row of the **Setting** tab (Value column), add new settings |
 | `report.html` | Monthly report (Admin, password): Top Line, what to withdraw from each platform, Mid Line, OPEX & expenses, Production (typed in), Net Profit; **Compile & close** saves the month to the **Report** tab and locks its orders |
 | `vouchers.html` | Voucher list with usage (orders, customers, discount given, sales); edit type, value and status, activate/deactivate, add new |
@@ -61,6 +61,10 @@ Sheet **Share → General access: Restricted**, add each admin as **Editor**.
   Books and Packaging are filled in (0 is fine), every product sold has a COGS and every platform has a fee.
   A closed month shows the figures saved then, and the app refuses to add, edit or delete orders dated in it
   (edits made directly in the sheet are not blocked). To reopen a month, change its Status in the Report tab to Open.
+- **Category and Type** are dropdowns. If the Product tab's columns have a dropdown (Data → Data validation, a list or a range),
+  the app offers exactly those options; otherwise it offers the values already used plus “+ New …”.
+- **SKU** is never typed in the app. If the SKU column has a formula in each row, a new product's row gets the formula
+  copied from the row above; if one ARRAYFORMULA fills the column, the app leaves the cell alone.
 - Columns are matched by **header name**. You can move columns, but don't rename the headers.
 - Delete removes the row from the Order tab. Use the sheet's version history to recover it.
 

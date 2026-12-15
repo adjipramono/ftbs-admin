@@ -1,22 +1,26 @@
-/* product.html?id=3: edit stock and COGS, and set each platform's price with a calculator
+/* product.html?id=3: edit category, type, stock and COGS, and set each platform's price with a calculator
  * (fee % from Settings, voucher and fee simulation, target margin, break-even). */
-import { T, FMT } from '../core/config.js?v=202612141007';
-import { $, actions, onResize } from '../core/dom.js?v=202612141007';
-import { esc, rp, num, plural, dec, pct, same, txt } from '../core/format.js?v=202612141007';
-import { todayS, inRange } from '../core/dates.js?v=202612141007';
-import { D, getData, priceFor, voucherBy, discFor } from '../core/data.js?v=202612141007';
-import { readTabs, rowWrite, fmtReq, commit } from '../core/sheets.js?v=202612141007';
-import { busy, toast } from '../core/ui.js?v=202612141007';
-import { kpiTiles } from '../components/kpi-tiles.js?v=202612141007';
+import { T, FMT } from '../core/config.js?v=202612150307';
+import { $, actions, onResize } from '../core/dom.js?v=202612150307';
+import { esc, rp, num, plural, dec, pct, same, txt } from '../core/format.js?v=202612150307';
+import { todayS, inRange } from '../core/dates.js?v=202612150307';
+import { D, getData, priceFor, voucherBy, discFor } from '../core/data.js?v=202612150307';
+import { readTabs, rowWrite, fmtReq, commit } from '../core/sheets.js?v=202612150307';
+import { busy, toast } from '../core/ui.js?v=202612150307';
+import { kpiTiles } from '../components/kpi-tiles.js?v=202612150307';
+import { META, loadProductOptions, hasCol, bindSelect, optionsNote } from '../components/product-options.js?v=202612150307';
 
 /* PD.calc[i] per platform: price typed, fee % (from Settings; can be changed here as a simulation, never saved), saved list price */
 const PD = { p: null, stock0: 0, cogs0: 0, cogs: 0, calc: [] };
 /* "18.000" or "18000" → 18000; empty → null */
 const parseRp = v => String(v == null ? '' : v).trim() === '' ? null : Number(String(v).replace(/[^\d]/g, '')) || 0;
 const cogsDirty = () => PD.p && PD.cogs !== PD.cogs0;
+/* category / type being edited (PD.meta) vs the sheet (PD.meta0) */
+const metaDirty = () => PD.p && META.some(m => hasCol(m.col) && PD.meta[m.key] !== PD.meta0[m.key]);
 const soldLines = (pid, plat, days) => D.orders.filter(o => same(o.prodId, pid) && (!plat || o.platform === plat) && (!days || inRange(o, todayS() - days + 1, todayS())));
 
-export function init() {
+export async function init() {
+  await loadProductOptions();
   $('prStock').addEventListener('input', stockHint);
   /* COGS typed here is previewed in every calculator before it is saved */
   $('prHead').addEventListener('input', e => {
@@ -36,11 +40,12 @@ export function init() {
   actions({
     'stock-step': el => { $('prStock').value = Math.round(num($('prStock').value)) + Number(el.dataset.k); stockHint(); },
     'stock-received': addReceived, 'stock-save': saveStock,
-    'cogs-save': saveCogs, 'cogs-undo': () => { PD.cogs = PD.cogs0; $('prCogs').value = PD.cogs0.toLocaleString('id-ID'); cogsHint(); PD.calc.forEach((c, i) => calcOut(i)); },
+    'cogs-save': saveCogs, 'meta-save': saveMeta,
+    'meta-undo': () => { PD.meta = Object.assign({}, PD.meta0); META.forEach(m => { if (hasCol(m.col)) $('pr_' + m.key).value = PD.meta[m.key]; }); metaHint(); }, 'cogs-undo': () => { PD.cogs = PD.cogs0; $('prCogs').value = PD.cogs0.toLocaleString('id-ID'); cogsHint(); PD.calc.forEach((c, i) => calcOut(i)); },
     'price-reset-cut': el => resetCut(+el.dataset.i), 'price-undo': el => undoPrice(+el.dataset.i), 'price-save': el => savePrice(+el.dataset.i),
   });
   onResize(() => PD.p && PD.calc.forEach((c, i) => calcOut(i)));
-  window.addEventListener('beforeunload', e => { if (PD.p && (dirty().length || cogsDirty() || num($('prStock').value) !== PD.stock0)) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', e => { if (PD.p && (dirty().length || cogsDirty() || metaDirty() || num($('prStock').value) !== PD.stock0)) { e.preventDefault(); e.returnValue = ''; } });
 }
 export async function refresh() {
   busy(true, 'Reloading from the sheet…');
@@ -67,6 +72,8 @@ export function render() {
   if (!p) { $('prBody').innerHTML = `<div class="card empty">Product #${esc(id)} is not in the sheet.</div>`; return; }
   const sameP = PD.p && same(PD.p.id, p.id), keep = sameP ? PD.calc : [];
   const keepCogs = sameP && cogsDirty() ? PD.cogs : null;     /* a COGS being typed survives other saves */
+  const keepMeta = sameP && metaDirty() ? PD.meta : null;
+  PD.meta0 = { cat: p.cat, type: p.type }; PD.meta = keepMeta || Object.assign({}, PD.meta0);
   PD.p = p; PD.stock0 = p.stock; PD.cogs0 = p.cogs; PD.cogs = keepCogs != null ? keepCogs : p.cogs;
   document.title = `${p.name} · FTBS Order Admin`;
   PD.calc = D.platforms.map(pl => {
@@ -79,13 +86,19 @@ export function render() {
   const rev = all.reduce((a, o) => a + o.after, 0), gp = all.reduce((a, o) => a + o.after - o.cut, 0) - qAll * p.cogs;
   const perDay = q30 / 30, cover = perDay ? Math.floor(p.stock / perDay) : null;
   $('prHead').innerHTML = `<div class="info"><div class="nm">${esc(p.name)}</div>
-    <small>#${esc(p.id)}${p.sku ? ' · ' + esc(p.sku) : ''}${p.cat ? ' · ' + esc(p.cat) : ''}${p.type ? ' · ' + esc(p.type) : ''}</small></div>
+    <small>#${esc(p.id)}${p.sku ? ' · SKU ' + esc(p.sku) : ''}</small>
+    ${META.some(m => hasCol(m.col)) ? `<div class="prmeta">${META.filter(m => hasCol(m.col)).map(m => `<div class="field"><label for="pr_${m.key}">${m.col}</label><select id="pr_${m.key}"></select></div>`).join('')}
+      <button class="btn ghost sm" id="btnMetaUndo" type="button" data-action="meta-undo">Undo</button>
+      <button class="btn accent sm" id="btnMeta" type="button" data-action="meta-save">Save</button></div>
+      <small id="prMetaHint"></small>` : ''}</div>
     <div class="cogs"><label for="prCogs">COGS per unit (Rp)</label>
       <div class="cogsedit"><input id="prCogs" type="text" inputmode="numeric" autocomplete="off" value="${PD.cogs.toLocaleString('id-ID')}">
         <button class="btn ghost sm" id="btnCogsUndo" type="button" data-action="cogs-undo">Undo</button>
         <button class="btn accent sm" id="btnCogs" type="button" data-action="cogs-save">Save</button></div>
       <small id="prCogsHint"></small></div>`;
   cogsHint();
+  META.forEach(m => { if (hasCol(m.col)) bindSelect($('pr_' + m.key), m.col, PD.meta[m.key], v => { PD.meta[m.key] = v; metaHint(); }); });
+  if (META.some(m => hasCol(m.col))) metaHint();
   $('prKpis').innerHTML = kpiTiles([
     ['In stock', p.stock, `<span class="d ${p.stock <= 10 ? 'down' : ''}">${cover == null ? 'no sales in 30 days' : cover > 365 ? 'over a year at the current pace' : '~' + plural(cover, 'day') + ' at the current pace'}</span>`],
     ['Sold, 30 days', q30, `<span class="d">${rp(s30.reduce((a, o) => a + o.after, 0))} net sales</span>`],
@@ -171,6 +184,28 @@ async function savePrice(i) {
     await commit(writes, [fmtReq(t, row, 'Price', FMT.rp)]);
     await getData(); render();
     toast(`${c.plat} price saved: ${rp(price)}.`);
+  } catch (e) { if (!e.auth) toast(e.message, true); }
+  finally { busy(false); }
+}
+function metaHint() {
+  const d = metaDirty();
+  $('btnMeta').disabled = !d; $('btnMetaUndo').classList.toggle('hide', !d);
+  META.forEach(m => { if (hasCol(m.col)) $('pr_' + m.key).classList.toggle('changed', PD.meta[m.key] !== PD.meta0[m.key]); });
+  $('prMetaHint').textContent = d ? 'Not saved yet' : optionsNote();
+}
+async function saveMeta() {
+  const p = PD.p, cols = META.filter(m => hasCol(m.col) && PD.meta[m.key] !== PD.meta0[m.key]);
+  if (!cols.length) return;
+  busy(true, 'Saving…');
+  try {
+    const t = (await readTabs([T.prod]))[T.prod], x = t.rows.find(r => same(r.ID, p.id));
+    if (!x) throw new Error(`Product #${p.id} is no longer in the sheet.`);
+    const moved = cols.filter(m => String(x[m.col] || '').trim() !== PD.meta0[m.key]);
+    if (moved.length) { PD.meta = Object.assign({}, PD.meta0); await getData(); render(); throw new Error(`${moved.map(m => m.col).join(' and ')} was changed in the sheet meanwhile. The current value is shown now; pick again and save.`); }
+    const obj = {}; cols.forEach(m => { obj[m.col] = PD.meta[m.key] ? txt(PD.meta[m.key]) : ''; });
+    await commit([rowWrite(t, x._row, obj)], []);
+    await getData(); render();
+    toast(`${cols.map(m => m.col).join(' and ')} saved.`);
   } catch (e) { if (!e.auth) toast(e.message, true); }
   finally { busy(false); }
 }

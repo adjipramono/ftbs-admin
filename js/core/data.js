@@ -1,8 +1,8 @@
 /* The app's view of the sheet: loaded once per page (getData) and shared by every module as D. */
-import { T, NEED, REPORT_TAB } from './config.js?v=202612141007';
-import { num, frac, phoneShow } from './format.js?v=202612141007';
-import { toSerial, hmToFrac } from './dates.js?v=202612141007';
-import { readTabs, SHEET_IDS } from './sheets.js?v=202612141007';
+import { T, NEED, REPORT_TAB } from './config.js?v=202612150307';
+import { num, frac, phoneShow } from './format.js?v=202612150307';
+import { toSerial, hmToFrac } from './dates.js?v=202612150307';
+import { readTabs, SHEET_IDS } from './sheets.js?v=202612150307';
 
 export let D = null;
 
@@ -17,8 +17,8 @@ export async function getData() {
   /* platforms are the "<Name> Cut" rows of the Setting tab */
   const platforms = DB[T.set].rows.filter(r => / cut$/i.test(String(r.Config).trim()))
     .map(r => ({ name: String(r.Config).trim().replace(/ cut$/i, ''), cut: frac(r.Value) }));
-  const products = DB[T.prod].rows.map(p => ({ id: p.ID, sku: String(p.SKU || ''), cat: String(p.Category || ''), name: String(p.Name),
-    cogs: num(p.COGS), stock: num(p.Stock), type: String(p.Type || '') }));
+  const products = DB[T.prod].rows.map(p => ({ id: p.ID, sku: String(p.SKU || ''), cat: String(p.Category || '').trim(), name: String(p.Name),
+    cogs: num(p.COGS), stock: num(p.Stock), type: String(p.Type || '').trim() }));
   const prices = {};
   DB[T.price].rows.forEach(r => { if (!r.Status || String(r.Status) === 'Active') prices[r['Product ID'] + '|' + String(r.Platform).trim()] = num(r.Price); });
   const vouchers = DB[T.voucher].rows.map(v => {
@@ -40,7 +40,8 @@ export async function getData() {
   /* every Setting row by name, as stored (numbers stay numbers, 15% is 0.15) */
   const settings = {};
   DB[T.set].rows.forEach(r => { settings[String(r.Config).trim()] = r.Value; });
-  D = { platforms, products, prices, vouchers, customers, orders, pById, cById, settings, report: hasReport ? DB[REPORT_TAB] : null };
+  D = { platforms, products, prices, vouchers, customers, orders, pById, cById, settings, report: hasReport ? DB[REPORT_TAB] : null,
+    prodCols: DB[T.prod].headers };
   return D;
 }
 export const priceFor = (pid, plat) => D.prices[pid + '|' + plat];

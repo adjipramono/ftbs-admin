@@ -1,7 +1,7 @@
 /* Google Sheets API: reading tabs (matched by header text), writing rows, number formats. */
-import { T } from './config.js?v=202612141007';
-import { getSid, hasToken, getToken, clearToken } from './session.js?v=202612141007';
-import { needAuth } from './auth.js?v=202612141007';
+import { T } from './config.js?v=202612150307';
+import { getSid, hasToken, getToken, clearToken } from './session.js?v=202612150307';
+import { needAuth } from './auth.js?v=202612150307';
 
 export const letter = n => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
 /* quoted tab name for A1 ranges */
@@ -94,4 +94,31 @@ export async function commit(writes, fmts) {
   if (writes.length) await api('/values:batchUpdate', { valueInputOption: 'USER_ENTERED', data: writes });
   const reqs = (fmts || []).filter(Boolean);
   if (reqs.length) await api(':batchUpdate', { requests: reqs });
+}
+/* the dropdown (data validation) options of some columns of a tab, read from the first data row that has one:
+ * a list typed in the rule, or the values of the range it points to. { header: [options] }; columns without a dropdown are left out. */
+export async function readDropdowns(tab, headers) {
+  const cols = headers.filter(h => tab.has(h)), last = Math.max(2, ...tab.rows.map(r => r._row));
+  if (!cols.length) return {};
+  const qs = cols.map(h => 'ranges=' + encodeURIComponent(`${q(tab.name)}!${tab.L(h)}2:${tab.L(h)}${last}`)).join('&');
+  const r = await api(`?${qs}&fields=sheets.data.rowData.values.dataValidation`);
+  const grids = ((r.sheets || [])[0] || {}).data || [], out = {};
+  for (let i = 0; i < cols.length; i++) {
+    const rows = (grids[i] || {}).rowData || [];
+    const dv = rows.map(x => ((x.values || [])[0] || {}).dataValidation).find(Boolean);
+    const c = dv && dv.condition; if (!c) continue;
+    const vals = (c.values || []).map(v => String(v.userEnteredValue || '').trim());
+    if (c.type === 'ONE_OF_LIST') out[cols[i]] = vals.filter(Boolean);
+    else if (c.type === 'ONE_OF_RANGE' && vals[0]) {
+      const rr = await api(`/values/${encodeURIComponent(vals[0].replace(/^=/, ''))}?valueRenderOption=FORMATTED_VALUE`);
+      out[cols[i]] = [...new Set((rr.values || []).flat().map(v => String(v).trim()).filter(Boolean))];
+    }
+  }
+  return out;
+}
+/* the formula in one cell ('' when it holds a plain value or nothing) */
+export async function readFormula(tab, header, row) {
+  const r = await api(`/values/${encodeURIComponent(`${q(tab.name)}!${tab.L(header)}${row}`)}?valueRenderOption=FORMULA`);
+  const v = ((r.values || [])[0] || [])[0];
+  return typeof v === 'string' && v.startsWith('=') ? v : '';
 }

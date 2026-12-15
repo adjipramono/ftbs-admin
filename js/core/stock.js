@@ -1,9 +1,9 @@
 /* Stock follows orders: a new line takes its qty out of the product's Stock, a deleted line puts it back,
  * an edited line puts the old qty back and takes the new one out. Stock is read fresh from the sheet just
  * before the change and written in the same request as the order. */
-import { same, num } from './format.js?v=202612141007';
-import { rowWrite, SHEET_IDS } from './sheets.js?v=202612141007';
-import { prodName } from './data.js?v=202612141007';
+import { same, num } from './format.js?v=202612150307';
+import { rowWrite, SHEET_IDS } from './sheets.js?v=202612150307';
+import { prodName } from './data.js?v=202612150307';
 
 /* deltas = { productId: +/-qty } → value writes (for values:batchUpdate) and cell updates (for :batchUpdate) */
 export function stockPlan(prodTab, deltas) {

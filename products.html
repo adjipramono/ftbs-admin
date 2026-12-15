@@ -5,12 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Products · FTBS Order Admin</title>
 <meta name="theme-color" content="#2A4E2C">
-<link rel="stylesheet" href="css/app.css?v=202612141007">
-<script type="module" src="js/main.js?v=202612141007"></script>
+<link rel="stylesheet" href="css/app.css?v=202612150307">
+<script type="module" src="js/main.js?v=202612150307"></script>
 </head>
 <body data-page="products">
 <main class="wide">
-  <div data-component="title-bar" data-title="Products" data-actions="refresh lock"></div>
+  <div data-component="title-bar" data-title="Products" data-actions="refresh lock"><button class="btn accent sm" type="button" data-action="product-new">+ Add product</button></div>
+  <div class="card hide" id="pNew">
+    <h2>Add a product</h2>
+    <div class="field"><label for="npName">Name</label><input id="npName" placeholder="e.g. Dot Grid Notebook A5" autocomplete="off"></div>
+    <div class="grid" style="margin-top:12px">
+      <div class="field hide" data-col="Category"><label for="npCat">Category</label><select id="npCat"></select></div>
+      <div class="field hide" data-col="Type"><label for="npType">Type</label><select id="npType"></select></div>
+    </div>
+    <div class="grid keep" style="margin-top:12px">
+      <div class="field"><label for="npCogs">COGS per unit (Rp)</label><input id="npCogs" type="text" inputmode="numeric" placeholder="e.g. 18.000" autocomplete="off"></div>
+      <div class="field"><label for="npStock">Starting stock</label><input id="npStock" type="number" inputmode="numeric" step="1" min="0" value="0"></div>
+    </div>
+    <div class="hint" id="npHint">The SKU is filled in by the sheet’s formula. After adding, the product page opens so you can set its price for each platform.</div>
+    <div class="vbtns"><button class="btn ghost sm" type="button" data-action="product-cancel">Cancel</button>
+      <button class="btn accent sm" type="button" id="btnNewProd" data-action="product-add">Add product</button></div>
+  </div>
   <div class="card ptable" id="pTable"></div>
   <div class="note" id="pNote"></div>
 </main>

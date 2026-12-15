@@ -2,15 +2,15 @@
  * Top Line, Accounts Receivable per platform, Mid Line, OPEX & Expenses and Production, then Compile to close it.
  * Open months are calculated live from the Order tab (and can be saved as a draft row in the Report tab);
  * closed months show the figures saved when they were closed, and their orders are locked in the app. */
-import { T, FMT, REPORT_TAB } from '../core/config.js?v=202612141007';
-import { $, actions } from '../core/dom.js?v=202612141007';
-import { esc, rp, pct, num, frac, txt, plural } from '../core/format.js?v=202612141007';
-import { todayS, today, nowHM, isoToSerial, hmToFrac, fmtD, inRange, toSerial } from '../core/dates.js?v=202612141007';
-import { D, getData, groupOrders, prodName } from '../core/data.js?v=202612141007';
-import { readTabs, rowWrite, fmtReq, commit, api, loadSheetIds, letter, q, SHEET_IDS } from '../core/sheets.js?v=202612141007';
-import { periodDays, periodRange, periodKeyOf, keyLabel, keyId, idKey, rangeLabel, reportRow, START_KEY, END_KEY } from '../core/periods.js?v=202612141007';
-import { busy, toast } from '../core/ui.js?v=202612141007';
-import { kpiTiles } from '../components/kpi-tiles.js?v=202612141007';
+import { T, FMT, REPORT_TAB } from '../core/config.js?v=202612150307';
+import { $, actions } from '../core/dom.js?v=202612150307';
+import { esc, rp, pct, num, frac, txt, plural } from '../core/format.js?v=202612150307';
+import { todayS, today, nowHM, isoToSerial, hmToFrac, fmtD, inRange, toSerial } from '../core/dates.js?v=202612150307';
+import { D, getData, groupOrders, prodName } from '../core/data.js?v=202612150307';
+import { readTabs, rowWrite, fmtReq, commit, api, loadSheetIds, letter, q, SHEET_IDS } from '../core/sheets.js?v=202612150307';
+import { periodDays, periodRange, periodKeyOf, keyLabel, keyId, idKey, rangeLabel, reportRow, START_KEY, END_KEY } from '../core/periods.js?v=202612150307';
+import { busy, toast } from '../core/ui.js?v=202612150307';
+import { kpiTiles } from '../components/kpi-tiles.js?v=202612150307';
 
 /* OPEX rules. Amounts and rates live in the Setting tab (rows added with these defaults when missing):
  * min + pct → the higher of the minimum and that % of Gross Profit; amt (× count) → fixed. */

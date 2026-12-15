@@ -32,3 +32,9 @@
 .cogsedit input { width: 150px; min-height: 40px; text-align: right; font-weight: 700; font-size: 18px; }
 .prhead .cogs small { margin-top: 4px; }
 @media (max-width: 640px) { .prhead .cogs { text-align: left; width: 100%; } .cogsedit { justify-content: flex-start; } .cogsedit input { flex: 1; width: auto; } }
+/* category / type dropdowns in the product header */
+.prmeta { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; margin-top: 10px; }
+.prmeta .field { margin: 0; min-width: 160px; flex: 0 1 200px; }
+.prmeta select { min-height: 40px; padding-top: 6px; padding-bottom: 6px; background-position: calc(100% - 18px) 17px, calc(100% - 12px) 17px; }
+.prmeta label { margin-bottom: 4px; }
+select.changed { border-color: var(--accent); background-color: var(--green-soft); }
