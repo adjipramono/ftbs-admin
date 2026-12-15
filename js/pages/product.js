@@ -1,4 +1,4 @@
-/* product.html?id=3: edit stock, and set each platform's price with a calculator
+/* product.html?id=3: edit stock and COGS, and set each platform's price with a calculator
  * (fee % from Settings, voucher and fee simulation, target margin, break-even). */
 import { T, FMT } from '../core/config.js?v=202612141007';
 import { $, actions, onResize } from '../core/dom.js?v=202612141007';
@@ -10,11 +10,21 @@ import { busy, toast } from '../core/ui.js?v=202612141007';
 import { kpiTiles } from '../components/kpi-tiles.js?v=202612141007';
 
 /* PD.calc[i] per platform: price typed, fee % (from Settings; can be changed here as a simulation, never saved), saved list price */
-const PD = { p: null, stock0: 0, calc: [] };
+const PD = { p: null, stock0: 0, cogs0: 0, cogs: 0, calc: [] };
+/* "18.000" or "18000" → 18000; empty → null */
+const parseRp = v => String(v == null ? '' : v).trim() === '' ? null : Number(String(v).replace(/[^\d]/g, '')) || 0;
+const cogsDirty = () => PD.p && PD.cogs !== PD.cogs0;
 const soldLines = (pid, plat, days) => D.orders.filter(o => same(o.prodId, pid) && (!plat || o.platform === plat) && (!days || inRange(o, todayS() - days + 1, todayS())));
 
 export function init() {
   $('prStock').addEventListener('input', stockHint);
+  /* COGS typed here is previewed in every calculator before it is saved */
+  $('prHead').addEventListener('input', e => {
+    if (e.target.id !== 'prCogs') return;
+    const v = parseRp(e.target.value); PD.cogs = v == null ? PD.cogs0 : v;
+    cogsHint(); PD.calc.forEach((c, i) => calcOut(i));
+  });
+  $('prHead').addEventListener('focusout', e => { if (e.target.id === 'prCogs' && e.target.value.trim() !== '') e.target.value = PD.cogs.toLocaleString('id-ID'); });
   $('prVoucher').addEventListener('change', () => PD.calc.forEach((c, i) => calcOut(i)));
   $('prCalcs').addEventListener('input', e => {
     const i = Number(e.target.dataset.i), c = PD.calc[i], k = e.target.dataset.k; if (!c) return;
@@ -26,10 +36,11 @@ export function init() {
   actions({
     'stock-step': el => { $('prStock').value = Math.round(num($('prStock').value)) + Number(el.dataset.k); stockHint(); },
     'stock-received': addReceived, 'stock-save': saveStock,
+    'cogs-save': saveCogs, 'cogs-undo': () => { PD.cogs = PD.cogs0; $('prCogs').value = PD.cogs0.toLocaleString('id-ID'); cogsHint(); PD.calc.forEach((c, i) => calcOut(i)); },
     'price-reset-cut': el => resetCut(+el.dataset.i), 'price-undo': el => undoPrice(+el.dataset.i), 'price-save': el => savePrice(+el.dataset.i),
   });
   onResize(() => PD.p && PD.calc.forEach((c, i) => calcOut(i)));
-  window.addEventListener('beforeunload', e => { if (PD.p && (dirty().length || num($('prStock').value) !== PD.stock0)) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', e => { if (PD.p && (dirty().length || cogsDirty() || num($('prStock').value) !== PD.stock0)) { e.preventDefault(); e.returnValue = ''; } });
 }
 export async function refresh() {
   busy(true, 'Reloading from the sheet…');
@@ -38,13 +49,13 @@ export async function refresh() {
 const simVoucher = () => voucherBy($('prVoucher').value);
 /* one unit at this price: what the customer pays, the platform fee, what you receive and the profit */
 function calc(c, price) {
-  const p = PD.p, v = simVoucher(), disc = discFor(v, price), paid = price - disc, fee = Math.round(paid * c.cut), recv = paid - fee, profit = recv - p.cogs;
-  return { price, disc, paid, fee, recv, profit, margin: paid ? profit / paid : 0, markup: p.cogs ? profit / p.cogs : 0 };
+  const cogs = PD.cogs, v = simVoucher(), disc = discFor(v, price), paid = price - disc, fee = Math.round(paid * c.cut), recv = paid - fee, profit = recv - cogs;
+  return { price, disc, paid, fee, recv, profit, margin: paid ? profit / paid : 0, markup: cogs ? profit / cogs : 0 };
 }
 /* the price (rounded up to Rp500) that gives this margin on what the customer pays, after fee and voucher */
 function priceForMargin(c, m) {
   const k = 1 - c.cut - m; if (k <= 0) return null;
-  const paid = PD.p.cogs / k, v = simVoucher();
+  const paid = PD.cogs / k, v = simVoucher();
   const price = !v ? paid : v.type === 'pct' ? paid / (1 - v.value) : paid + v.value;
   return Math.ceil(price / 500) * 500;
 }
@@ -54,8 +65,9 @@ const dirty = () => PD.calc.filter(c => c.price > 0 && c.price !== c.list);
 export function render() {
   const id = new URLSearchParams(location.search).get('id'), p = D.products.find(x => same(x.id, id));
   if (!p) { $('prBody').innerHTML = `<div class="card empty">Product #${esc(id)} is not in the sheet.</div>`; return; }
-  const keep = PD.p && same(PD.p.id, p.id) ? PD.calc : [];
-  PD.p = p; PD.stock0 = p.stock;
+  const sameP = PD.p && same(PD.p.id, p.id), keep = sameP ? PD.calc : [];
+  const keepCogs = sameP && cogsDirty() ? PD.cogs : null;     /* a COGS being typed survives other saves */
+  PD.p = p; PD.stock0 = p.stock; PD.cogs0 = p.cogs; PD.cogs = keepCogs != null ? keepCogs : p.cogs;
   document.title = `${p.name} · FTBS Order Admin`;
   PD.calc = D.platforms.map(pl => {
     const old = keep.find(c => c.plat === pl.name), list = priceFor(p.id, pl.name);
@@ -68,7 +80,12 @@ export function render() {
   const perDay = q30 / 30, cover = perDay ? Math.floor(p.stock / perDay) : null;
   $('prHead').innerHTML = `<div class="info"><div class="nm">${esc(p.name)}</div>
     <small>#${esc(p.id)}${p.sku ? ' · ' + esc(p.sku) : ''}${p.cat ? ' · ' + esc(p.cat) : ''}${p.type ? ' · ' + esc(p.type) : ''}</small></div>
-    <div class="cogs"><small>COGS per unit</small><b>${rp(p.cogs)}</b></div>`;
+    <div class="cogs"><label for="prCogs">COGS per unit (Rp)</label>
+      <div class="cogsedit"><input id="prCogs" type="text" inputmode="numeric" autocomplete="off" value="${PD.cogs.toLocaleString('id-ID')}">
+        <button class="btn ghost sm" id="btnCogsUndo" type="button" data-action="cogs-undo">Undo</button>
+        <button class="btn accent sm" id="btnCogs" type="button" data-action="cogs-save">Save</button></div>
+      <small id="prCogsHint"></small></div>`;
+  cogsHint();
   $('prKpis').innerHTML = kpiTiles([
     ['In stock', p.stock, `<span class="d ${p.stock <= 10 ? 'down' : ''}">${cover == null ? 'no sales in 30 days' : cover > 365 ? 'over a year at the current pace' : '~' + plural(cover, 'day') + ' at the current pace'}</span>`],
     ['Sold, 30 days', q30, `<span class="d">${rp(s30.reduce((a, o) => a + o.after, 0))} net sales</span>`],
@@ -114,9 +131,9 @@ function calcOut(i) {
     ${r.disc ? `<div class="r disc"><span>Voucher ${esc(v.code)}</span><span>−${rp(r.disc)}</span></div><div class="r"><span>Customer pays</span><span>${rp(r.paid)}</span></div>` : ''}
     <div class="r fee"><span>${esc(c.plat)} fee (${pct(c.cut)}${simCut ? ', simulated' : ''})</span><span>−${rp(r.fee)}</span></div>
     <div class="r"><span>You receive</span><span>${rp(r.recv)}</span></div>
-    <div class="r"><span>COGS</span><span>−${rp(PD.p.cogs)}</span></div>
+    <div class="r"><span>COGS${cogsDirty() ? ' (not saved yet)' : ''}</span><span>−${rp(PD.cogs)}</span></div>
     <div class="r big ${r.profit < 0 ? 'neg' : ''}"><span>Profit per unit</span><span>${r.profit < 0 ? '−' : ''}${rp(Math.abs(r.profit))}</span></div>
-    <div class="r"><span>Margin · markup on COGS</span><span>${pct(r.margin)} · ${PD.p.cogs ? pct(r.markup) : '—'}</span></div>
+    <div class="r"><span>Margin · markup on COGS</span><span>${pct(r.margin)} · ${PD.cogs ? pct(r.markup) : '—'}</span></div>
     <div class="r"><span>Break-even price</span><span>${be ? rp(be) : '—'}</span></div>`
     : '<div class="empty">Type a price or a target margin.</div>';
   const changed = c.price > 0 && c.price !== c.list;
@@ -154,6 +171,28 @@ async function savePrice(i) {
     await commit(writes, [fmtReq(t, row, 'Price', FMT.rp)]);
     await getData(); render();
     toast(`${c.plat} price saved: ${rp(price)}.`);
+  } catch (e) { if (!e.auth) toast(e.message, true); }
+  finally { busy(false); }
+}
+function cogsHint() {
+  const d = cogsDirty();
+  $('prCogsHint').innerHTML = d ? `was ${rp(PD.cogs0)} · the prices below use the new COGS` : 'Used for profit on every page and in open monthly reports';
+  $('btnCogs').disabled = !d; $('btnCogsUndo').classList.toggle('hide', !d);
+  $('prCogs').classList.toggle('changed', d);
+}
+async function saveCogs() {
+  const v = parseRp($('prCogs').value), p = PD.p;
+  if (v == null) return toast('Enter the COGS per unit.', true);
+  if (v === 0 && !confirm('Set COGS to Rp0? Profit will then count the whole price, and the monthly report will not close while a product sold has no COGS.')) return;
+  busy(true, 'Saving COGS…');
+  try {
+    const t = (await readTabs([T.prod]))[T.prod], x = t.rows.find(r => same(r.ID, p.id));
+    if (!x) throw new Error(`Product #${p.id} is no longer in the sheet.`);
+    if (num(x.COGS) !== PD.cogs0) { const was = PD.cogs0; PD.cogs = num(x.COGS); await getData(); render(); throw new Error(`COGS was changed in the sheet meanwhile (${rp(was)} → ${rp(num(x.COGS))}). Check it and save again.`); }
+    await commit([rowWrite(t, x._row, { 'COGS': v })], [fmtReq(t, x._row, 'COGS', FMT.rp)]);
+    PD.cogs0 = v; PD.cogs = v;
+    await getData(); render();
+    toast(`COGS saved: ${rp(v)} per unit.`);
   } catch (e) { if (!e.auth) toast(e.message, true); }
   finally { busy(false); }
 }

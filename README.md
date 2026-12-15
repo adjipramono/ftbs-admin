@@ -13,7 +13,7 @@ so admins never have to open the sheet itself.
 | `customers.html` | Customer list with order count, spend, last order, WhatsApp button; tap a customer to open their page |
 | `customer.html` | One customer (`?id=12`): spend, orders, average order, profit, monthly chart, favourite products, platforms, vouchers, and their full transaction log |
 | `products.html` | Stock, COGS and the price per platform; tap a product to open it |
-| `product.html` | One product (`?id=3`): edit stock, and set each platform's price with a calculator (fee from Settings, voucher and fee simulation, target margin, break-even) |
+| `product.html` | One product (`?id=3`): edit stock and COGS per unit, and set each platform's price with a calculator (fee from Settings, voucher and fee simulation, target margin, break-even) |
 | `settings.html` | View and edit every row of the **Setting** tab (Value column), add new settings |
 | `report.html` | Monthly report (Admin, password): Top Line, what to withdraw from each platform, Mid Line, OPEX & expenses, Production (typed in), Net Profit; **Compile & close** saves the month to the **Report** tab and locks its orders |
 | `vouchers.html` | Voucher list with usage (orders, customers, discount given, sales); edit type, value and status, activate/deactivate, add new |

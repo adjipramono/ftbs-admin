@@ -26,3 +26,9 @@
 #prCompare table td, #prCompare table th { padding: 6px 4px; }
 #prCompare .edited { display: block; font-size: 11px; font-weight: 700; color: var(--accent-dark); }
 @media (max-width: 640px) { .pcalcs { grid-template-columns: 1fr; } }
+/* COGS editor in the product header */
+.prhead .cogs label { margin-bottom: 4px; }
+.cogsedit { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+.cogsedit input { width: 150px; min-height: 40px; text-align: right; font-weight: 700; font-size: 18px; }
+.prhead .cogs small { margin-top: 4px; }
+@media (max-width: 640px) { .prhead .cogs { text-align: left; width: 100%; } .cogsedit { justify-content: flex-start; } .cogsedit input { flex: 1; width: auto; } }
