@@ -1,5 +1,5 @@
 /* The app's view of the sheet: loaded once per page (getData) and shared by every module as D. */
-import { T, NEED, REPORT_TAB, PKG } from './config.js';
+import { T, NEED, REPORT_TAB, PKG, RET_TAB } from './config.js';
 import { num, frac, phoneShow } from './format.js';
 import { toSerial, hmToFrac } from './dates.js';
 import { readTabs, SHEET_IDS } from './sheets.js';
@@ -8,8 +8,8 @@ export let D = null;
 
 export async function getData() {
   /* the Report tab (closed months) is read too when it exists */
-  const hasReport = REPORT_TAB in SHEET_IDS, hasPkg = Object.values(PKG).every(n => n in SHEET_IDS);
-  const DB = await readTabs(Object.values(T).concat(hasReport ? [REPORT_TAB] : [], hasPkg ? Object.values(PKG) : []));
+  const hasReport = REPORT_TAB in SHEET_IDS, hasPkg = Object.values(PKG).every(n => n in SHEET_IDS), hasRet = RET_TAB in SHEET_IDS;
+  const DB = await readTabs(Object.values(T).concat(hasReport ? [REPORT_TAB] : [], hasPkg ? Object.values(PKG) : [], hasRet ? [RET_TAB] : []));
   const miss = [];
   Object.keys(NEED).forEach(t => NEED[t].forEach(h => { if (!DB[t].has(h)) miss.push(`${t} → ${h}`); }));
   if (miss.length) throw new Error('Missing columns (check the header text): ' + miss.join(', '));
@@ -65,8 +65,26 @@ export async function getData() {
     o.key = o.isPkg ? 'k' + o.pkgId : String(o.prodId);
     o.name = o.isPkg ? (k ? k.name : `Package #${o.pkgId}`) : (pById[o.prodId] || {}).name || `Product #${o.prodId}`;
   });
+  /* returns, each tied to its order line: whole line (Product ID empty, or any return of a single-product line)
+   * or one product of a package line */
+  const oById = Object.fromEntries(orders.map(o => [o.id, o]));
+  const returns = hasRet ? DB[RET_TAB].rows.map(r => {
+    const o = oById[r['Order ID']], prodId = r['Product ID'] === undefined ? '' : r['Product ID'];
+    const whole = !o || !o.isPkg || prodId === '';
+    return { row: r._row, id: r.ID, date: toSerial(r.Date), orderId: r['Order ID'], prodId: whole ? '' : prodId, sheetProdId: prodId, order: o || null, whole,
+      qty: num(r.Qty), resolution: /replace/i.test(String(r.Resolution)) ? 'Replacement' : 'Refund', reason: String(r.Reason || '').trim(),
+      refund: num(r['Refund Amount']), cutBack: num(r['Cut Refunded']), ship: num(r['Shipping Cost']),
+      restock: /^y/i.test(String(r.Restock || '').trim()), note: String(r.Note || ''),
+      name: !o ? `Order #${r['Order ID']}` : whole ? o.name : `${(pById[prodId] || {}).name || 'Product #' + prodId} (from ${o.name})` };
+  }) : [];
+  orders.forEach(o => {
+    o.returns = returns.filter(r => r.order === o);
+    /* same rule as the Order tab's Status formula */
+    const ref = o.returns.filter(r => r.resolution === 'Refund'), whole = ref.filter(r => r.whole).reduce((a, r) => a + r.qty, 0);
+    o.retStatus = ref.length ? (whole >= o.qty ? 'Refunded' : 'Partly refunded') : o.returns.length ? 'Replaced' : '';
+  });
   D = { platforms, products, prices, vouchers, customers, orders, pById, cById, settings, report: hasReport ? DB[REPORT_TAB] : null,
-    prodCols: DB[T.prod].headers, packages, pkgPrices, hasPkg, pkgById: Object.fromEntries(packages.map(k => [k.id, k])) };
+    prodCols: DB[T.prod].headers, returns, hasRet, retTab: hasRet ? DB[RET_TAB] : null, packages, pkgPrices, hasPkg, pkgById: Object.fromEntries(packages.map(k => [k.id, k])) };
   return D;
 }
 export const priceFor = (pid, plat) => D.prices[pid + '|' + plat];

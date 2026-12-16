@@ -19,6 +19,8 @@ export function init() {
   const o = D.orders.find(x => same(x.id, id));
   if (!o) { $('eTitle').textContent = 'Order line not found'; $('eForm').classList.add('hide'); return toast(`Order line #${id} is not in the sheet.`, true); }
   ED = { o, platform: o.platform };
+  /* returns are recorded on their own page, for this line */
+  if (D.hasRet) $('eTitle').parentElement.insertAdjacentHTML('beforeend', `<a class="btn ghost sm" href="returns.html?order=${encodeURIComponent(o.id)}">↩ Record a return</a>`);
   $('eTitle').textContent = `Edit order line #${o.id}`;
   $('eDate').value = o.date != null ? sISO(o.date) : ''; $('eTime').value = fracToHM(o.time);
   platformSeg($('ePlat'), D.platforms, o.platform, v => { ED.platform = v; recalc(); });

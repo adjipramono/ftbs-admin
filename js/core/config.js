@@ -30,6 +30,8 @@ export const LOW_STOCK = 20;
 export const REPORT_TAB = 'Report';
 /* optional package tabs: a package = Package row + its contents (Product Package) + its price per platform (Package Pricing) */
 export const PKG = { pkg: 'Package', items: 'Product Package', price: 'Package Pricing' };
+/* optional tab of returns: one row per return (refund or replacement) of an order line, or of one product in a package line */
+export const RET_TAB = 'Returned';
 
 /* every page: which nav item it highlights, whether it is behind the admin password, and its loading text */
 export const PAGES = {
@@ -38,6 +40,7 @@ export const PAGES = {
   new: { nav: 'new' },
   orders: { nav: 'orders' },
   edit: { nav: 'orders', loading: 'Opening order…' },
+  returns: { nav: 'returns' },
   customers: { nav: 'customers' },
   customer: { nav: 'customers', loading: 'Opening customer…' },
   products: { nav: 'products', locked: true },
@@ -47,6 +50,6 @@ export const PAGES = {
   settings: { nav: 'settings', locked: true },
   report: { nav: 'report', locked: true, loading: 'Preparing the report…' },
 };
-export const NAV = [['dashboard', 'Dashboard'], ['new', 'New order'], ['orders', 'Orders'], ['customers', 'Customers']];
+export const NAV = [['dashboard', 'Dashboard'], ['new', 'New order'], ['orders', 'Orders'], ['returns', 'Returns'], ['customers', 'Customers']];
 /* password-locked pages, grouped under the Admin menu */
 export const ADMIN_NAV = [['products', 'Products'], ['packages', 'Packages'], ['vouchers', 'Vouchers'], ['report', 'Reports'], ['settings', 'Settings']];

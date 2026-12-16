@@ -17,6 +17,7 @@ so admins never have to open the sheet itself.
 | `settings.html` | View and edit every row of the **Setting** tab (Value column), add new settings |
 | `report.html` | Monthly report (Admin, password): Top Line, what to withdraw from each platform, Mid Line, OPEX & expenses, Production (typed in), Net Profit; **Compile & close** saves the month to the **Report** tab and locks its orders |
 | `packages.html` | Packages (Admin, password): each package's contents, COGS, prices per platform compared with buying the products separately, how many the stock can make and how many were sold; add, edit (name, target margin, status, products × qty), activate/deactivate, delete (only if never sold) |
+| `returns.html` | Returns (refunds and replacements) in a period: totals (refunded, fees back, shipping paid, net cost), search, record / edit / delete a return; `?order=12` opens the form for order line #12 (also from **Record a return** on the edit page) |
 | `vouchers.html` | Voucher list with usage (orders, customers, discount given, sales); edit type, value and status, activate/deactivate, add new |
 
 Every page has the same header (logo, navigation, **Admin** menu) and footer (the connected sheet,
@@ -79,6 +80,15 @@ Sheet **Share → General access: Restricted**, add each admin as **Editor**.
   (qty × its Qty in Product Package); editing or deleting the line puts them back. COGS of a package line (dashboard, customer,
   report) is the sum of its products' COGS. **Units** (dashboard, orders, customer, report) count the products inside: 2 packages of 2 products = 4 units; the Order tab's Qty stays the number of packages. Stock moves and COGS use the package's contents **as they are now**, so don't change the
   contents of a package that was already sold; make a new package instead.
+- **Returns** go in the **Returned** tab, one row per return, dated when it was settled (that's the month it counts in;
+  a closed month can't get new returns, but an order from a closed month can be returned). **Order ID** is the order line;
+  **Product ID** is the product that came back (empty = the whole package for a package line). **Resolution** Refund: Refund Amount
+  and Cut Refunded (the fee the platform gave back) are suggested from what the buyer paid and can be typed over; one product of a
+  package gets its share of the package price by COGS. Replacement: a new unit is sent, no money moves. **Shipping Cost** is what you
+  paid (0 when the customer paid). Stock: Restock Yes puts the returned units back; a replacement takes the new units out
+  (replacement + restock = no change, replacement + write-off = −qty). Refunded units can't be returned again; replaced ones can.
+  The Order tab's Status formula shows Refunded / Partly refunded / Replaced, and order cards show the same.
+  Returns typed straight into the sheet don't change stock.
 - Columns are matched by **header name**. You can move columns, but don't rename the headers.
 - Delete removes the row from the Order tab. Use the sheet's version history to recover it.
 

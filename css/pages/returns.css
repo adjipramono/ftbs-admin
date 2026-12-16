@@ -1,0 +1,20 @@
+/* Return cards and the record/edit form */
+.retc .rh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.retc .rid { font: 700 13px var(--type); color: var(--muted); }
+.retc .rwhen { margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.retc .ritem { margin-top: 8px; }
+.retc .ritem b { font-size: 17px; }
+.retc .ritem small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.retc .ritem small a { color: inherit; }
+.retc .ritem .neg { color: var(--red); }
+.retc .vbtns .hint { margin: 0; align-self: center; }
+.retedit { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.card > h2 + #rEditor .retedit { margin-top: 0; padding-top: 0; border-top: 0; }
+.retedit .grid { margin-top: 4px; }
+.retedit .seg { margin: 0; }
+.retedit label small.muted { color: var(--muted); font-weight: 500; text-transform: none; letter-spacing: 0; }
+.retedit .totals { margin-top: 12px; }
+.retedit .totals .r small { display: block; font-size: 12px; color: var(--muted); }
+.retedit .totals .r > span:last-child { text-align: right; padding-left: 10px; }
+/* return status on order cards */
+.pill.retpill { background: var(--red-soft); color: var(--red); padding: 0 6px; font-size: 10px; vertical-align: 2px; }
