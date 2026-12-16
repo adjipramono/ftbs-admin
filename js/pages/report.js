@@ -1,5 +1,7 @@
 /* report.html: the monthly book. Pick a month (period from Setting "Start Month"/"End Month"), see the
  * Top Line, Accounts Receivable per platform, Mid Line, OPEX & Expenses and Production, then Compile to close it.
+ * Returns (Returned tab) count in the month they are dated: refunds and fees back in the Top Line and payouts,
+ * restocked refunds / written-off replacements in COGS, return shipping as an expense.
  * Open months are calculated live from the Order tab (and can be saved as a draft row in the Report tab);
  * closed months show the figures saved when they were closed, and their orders are locked in the app. */
 import { T, FMT, REPORT_TAB } from '../core/config.js';
@@ -10,6 +12,7 @@ import { D, getData, groupOrders } from '../core/data.js';
 import { readTabs, rowWrite, fmtReq, commit, api, loadSheetIds, letter, q, SHEET_IDS } from '../core/sheets.js';
 import { periodDays, periodRange, periodKeyOf, keyLabel, keyId, idKey, rangeLabel, reportRow, START_KEY, END_KEY } from '../core/periods.js';
 import { busy, toast } from '../core/ui.js';
+import { retParts, stockSign } from '../core/returns.js';
 import { kpiTiles } from '../components/kpi-tiles.js';
 
 /* OPEX rules. Amounts and rates live in the Setting tab (rows added with these defaults when missing):
@@ -25,11 +28,11 @@ const OPEX = [
 ];
 const PROD = [['books', 'Books'], ['packaging', 'Packaging']];
 /* Report tab columns; "<Platform> Disbursement" columns go after Net Sales */
-const HEAD_A = ['Month', 'Period Start', 'Period End', 'Status', 'Orders', 'Units', 'Total Revenue', 'Discount Given', 'E-Commerce Cut', 'Net Sales'];
-const HEAD_B = ['COGS', 'Collab Fee', 'Gross Profit', 'Gross Margin', ...OPEX.map(o => o.label), 'Total OPEX',
+const HEAD_A = ['Month', 'Period Start', 'Period End', 'Status', 'Orders', 'Units', 'Returns', 'Total Revenue', 'Discount Given', 'E-Commerce Cut', 'Refunds', 'Cut Refunded', 'Net Sales'];
+const HEAD_B = ['COGS', 'Returns COGS', 'Collab Fee', 'Gross Profit', 'Gross Margin', ...OPEX.map(o => o.label), 'Total OPEX', 'Return Shipping',
   ...PROD.map(p => p[1]), 'Total Production', 'Net Profit', 'Net Margin', 'Updated At', 'Closed At'];
 const DISB = ' Disbursement';
-const RP_COLS = new Set(['Total Revenue', 'Discount Given', 'E-Commerce Cut', 'Net Sales', 'COGS', 'Collab Fee', 'Gross Profit',
+const RP_COLS = new Set(['Total Revenue', 'Discount Given', 'E-Commerce Cut', 'Refunds', 'Cut Refunded', 'Net Sales', 'COGS', 'Returns COGS', 'Return Shipping', 'Collab Fee', 'Gross Profit',
   ...OPEX.map(o => o.label), 'Total OPEX', ...PROD.map(p => p[1]), 'Total Production', 'Net Profit']);
 const PCT_FMT = { type: 'PERCENT', pattern: '0.0%' }, TS_FMT = { type: 'DATE_TIME', pattern: 'dd/mm/yyyy hh:mm' };
 
@@ -65,23 +68,34 @@ function compute(k) {
   const rev = sum(lines, o => o.total), disc = sum(lines, o => o.disc), cut = sum(lines, o => o.cut);
   const names = D.platforms.map(p => p.name);
   lines.forEach(o => { if (o.platform && !names.includes(o.platform)) names.push(o.platform); });
-  const disb = names.map(n => { const l = lines.filter(o => o.platform === n);
-    return { name: n, after: sum(l, o => o.after), cut: sum(l, o => o.cut), value: sum(l, o => o.after - o.cut), orders: groupOrders(l).length }; });
-  const cogs = sum(lines, o => o.cogs), collab = 0;
-  const net = rev - disc - cut, gp = net - cogs - collab, op = opexOf(gp);
+  /* returns settled in this period (whatever month the order was in) */
+  const rets = (D.returns || []).filter(r => inRange(r, f, t)), isRef = r => r.resolution === 'Refund';
+  const platOf = r => r.order ? r.order.platform : '(no order)';
+  rets.forEach(r => { if (!names.includes(platOf(r))) names.push(platOf(r)); });
+  const refunds = sum(rets, r => isRef(r) ? r.refund : 0), cutBack = sum(rets, r => isRef(r) ? r.cutBack : 0), retShip = sum(rets, r => r.ship);
+  const disb = names.map(n => { const l = lines.filter(o => o.platform === n), rr = rets.filter(r => platOf(r) === n);
+    const ref = sum(rr, r => isRef(r) ? r.refund : 0), back = sum(rr, r => isRef(r) ? r.cutBack : 0), ship = sum(rr, r => r.ship);
+    return { name: n, after: sum(l, o => o.after), cut: sum(l, o => o.cut), refund: ref, cutBack: back, ship, returns: rr.length,
+      value: sum(l, o => o.after - o.cut) - ref + back - ship, orders: groupOrders(l).length }; }).filter(p => D.platforms.some(x => x.name === p.name) || p.orders || p.returns);
+  /* a restocked refund undoes the sale's COGS; a written-off replacement sends one more unit out */
+  const partsCogs = r => retParts(r.order, r).reduce((a, x) => a + x.qty * ((D.pById[x.prodId] || {}).cogs || 0), 0);
+  const retCogs = sum(rets, r => r.order ? -stockSign(r) * partsCogs(r) : 0);
+  const cogs = sum(lines, o => o.cogs) + retCogs, collab = 0;
+  const net = rev - disc - cut - refunds + cutBack, gp = net - cogs - collab, op = opexOf(gp);
   const prod = { books: RP.input.books, packaging: RP.input.packaging };
-  const prodTotal = (prod.books || 0) + (prod.packaging || 0), np = gp - op.total - prodTotal;
-  return { k, f, t, days, lines, orders: groupOrders(lines).length, units: sum(lines, o => o.units), rev, disc, cut, net, disb, cogs, collab,
-    gp, gpPct: net ? gp / net : 0, opex: op.v, rule: op.rule, opexTotal: op.total, prod, prodTotal, np, npPct: net ? np / net : 0, live: true };
+  const prodTotal = (prod.books || 0) + (prod.packaging || 0), np = gp - op.total - retShip - prodTotal;
+  return { k, f, t, days, lines, rets, orders: groupOrders(lines).length, units: sum(lines, o => o.units), returns: rets.length, rev, disc, cut, refunds, cutBack, net, disb,
+    cogs, retCogs, collab, gp, gpPct: net ? gp / net : 0, opex: op.v, rule: op.rule, opexTotal: op.total, retShip, prod, prodTotal, np, npPct: net ? np / net : 0, live: true };
 }
 /* saved figures of a closed month from its Report tab row */
 function fromRow(row, k) {
   const g = h => num(row[h]);
   const disb = D.report.headers.filter(h => h.endsWith(DISB)).map(h => ({ name: h.slice(0, -DISB.length), value: g(h) }));
   const opex = {}; OPEX.forEach(o => { opex[o.key] = g(o.label); });
-  return { k, f: toSerial(row['Period Start']), t: toSerial(row['Period End']), orders: g('Orders'), units: g('Units'),
-    rev: g('Total Revenue'), disc: g('Discount Given'), cut: g('E-Commerce Cut'), net: g('Net Sales'), disb, cogs: g('COGS'), collab: g('Collab Fee'),
-    gp: g('Gross Profit'), gpPct: num(row['Gross Margin']), opex, rule: {}, opexTotal: g('Total OPEX'),
+  return { k, f: toSerial(row['Period Start']), t: toSerial(row['Period End']), orders: g('Orders'), units: g('Units'), returns: g('Returns'),
+    rev: g('Total Revenue'), disc: g('Discount Given'), cut: g('E-Commerce Cut'), refunds: g('Refunds'), cutBack: g('Cut Refunded'), net: g('Net Sales'), disb,
+    cogs: g('COGS'), retCogs: g('Returns COGS'), collab: g('Collab Fee'),
+    gp: g('Gross Profit'), gpPct: num(row['Gross Margin']), opex, rule: {}, opexTotal: g('Total OPEX'), retShip: g('Return Shipping'),
     prod: { books: g('Books'), packaging: g('Packaging') }, prodTotal: g('Total Production'), np: g('Net Profit'), npPct: num(row['Net Margin']),
     closedAt: num(row['Closed At']), live: false };
 }
@@ -98,6 +112,11 @@ function checklist(x) {
   items.push({ ok: !noCogs.length, text: noCogs.length ? `No COGS in the Product tab for: ${noCogs.join(', ')}` : 'Every product sold has a COGS' });
   const noPlat = [...new Set(x.lines.filter(o => !D.platforms.some(p => p.name === o.platform)).map(o => o.platform || '(empty)'))];
   items.push({ ok: !noPlat.length, text: noPlat.length ? `No “… Cut” fee in Settings for platform: ${noPlat.join(', ')}` : 'Every platform has a fee in Settings' });
+  if (x.rets.length) {
+    const lost = x.rets.filter(r => !r.order);
+    items.push({ ok: !lost.length, text: lost.length ? `Return${lost.length > 1 ? 's' : ''} ${lost.map(r => '#' + r.id).join(', ')} point${lost.length > 1 ? '' : 's'} to an order line that isn't in the Order tab: fix ${lost.length > 1 ? 'their' : 'its'} Order ID in the ${'Returned'} tab`
+      : `${plural(x.rets.length, 'return')} in this period, each tied to its order line` });
+  }
   return items;
 }
 
@@ -113,7 +132,7 @@ export function render() {
   const d = periodDays();
   $('rpLabel').textContent = keyLabel(k);
   $('rpPrev').disabled = k <= RP.min; $('rpNext').disabled = k >= RP.max;
-  $('rpRange').innerHTML = `${esc(rangeLabel(x))} · ${plural(x.orders, 'order')} · ${plural(x.units, 'unit')}
+  $('rpRange').innerHTML = `${esc(rangeLabel(x))} · ${plural(x.orders, 'order')} · ${plural(x.units, 'unit')}${x.returns ? ` · <a href="returns.html">${plural(x.returns, 'return')}</a>` : ''}
     ${closed ? '<span class="pill">Closed</span>' : todayS() > x.t ? '<span class="pill low">Ended · not closed</span>' : '<span class="pill ok">Running</span>'}`;
   $('rpWarn').classList.toggle('hide', !!(d.start && d.end));
   $('rpWarn').innerHTML = `“${START_KEY}” and “${END_KEY}” aren't set in Settings, so calendar months (1st to last day) are used. <a href="settings.html"><b>Open Settings</b></a>`;
@@ -121,25 +140,31 @@ export function render() {
   $('rpKpis').innerHTML = kpiTiles([
     ['Net sales', rp(x.net), `<span class="d">from ${rp(x.rev)} revenue</span>`],
     ['Gross profit', signed(x.gp), `<span class="d">${spct(x.gpPct)} of net sales</span>`],
-    ['OPEX + production', rp(x.opexTotal + x.prodTotal), `<span class="d">${x.live && (x.prod.books == null || x.prod.packaging == null) ? 'production not entered yet' : 'OPEX ' + rp(x.opexTotal)}</span>`],
+    ['OPEX + production', rp(x.opexTotal + (x.retShip || 0) + x.prodTotal), `<span class="d">${x.live && (x.prod.books == null || x.prod.packaging == null) ? 'production not entered yet' : 'OPEX ' + rp(x.opexTotal)}</span>`],
     ['Net profit', signed(x.np), `<span class="d ${x.np < 0 ? 'down' : 'up'}">${spct(x.npPct)} of net sales</span>`],
   ]);
+  const hasRet = x.refunds || x.cutBack;
   $('rpTop').innerHTML = line('Total revenue', rp(x.rev)) + line('Discount given', neg(x.disc), 'fee') + line('E-commerce cut', neg(x.cut), 'fee')
-    + line('Net sales', rp(x.net), 'big', 'revenue − discount − cut');
-  $('rpAr').innerHTML = x.disb.map(p => line(`${esc(p.name)} disbursement`, rp(p.value), '',
-    p.after != null ? `${rp(p.after)} sales − ${rp(p.cut)} cut · ${plural(p.orders, 'order')}` : '')).join('')
+    + (hasRet ? line('Refunds', neg(x.refunds), 'fee', 'returns refunded in this period') + line('Fees refunded', '+' + rp(x.cutBack), 'disc', 'platform fee given back on those refunds') : '')
+    + line('Net sales', rp(x.net), 'big', hasRet ? 'revenue − discount − cut − refunds + fees refunded' : 'revenue − discount − cut');
+  $('rpAr').innerHTML = x.disb.map(p => line(`${esc(p.name)} disbursement`, signed(p.value), '',
+    p.after != null ? `${rp(p.after)} sales − ${rp(p.cut)} cut${p.refund ? ` − ${rp(p.refund)} refunds + ${rp(p.cutBack)} fees back` : ''}${p.ship ? ` − ${rp(p.ship)} return shipping` : ''} · ${plural(p.orders, 'order')}${p.returns ? ', ' + plural(p.returns, 'return') : ''}` : '')).join('')
     + line('Total to withdraw', rp(x.disb.reduce((a, p) => a + p.value, 0)), 'big');
-  $('rpMid').innerHTML = line('Net sales', rp(x.net)) + line('COGS', neg(x.cogs), 'fee', x.live ? 'qty × COGS in the Product tab (a package: its products)' : '')
+  const salesCogs = x.cogs - (x.retCogs || 0);
+  $('rpMid').innerHTML = line('Net sales', rp(x.net)) + line('COGS', neg(salesCogs), 'fee', x.live ? 'qty × COGS in the Product tab (a package: its products)' : '')
+    + (x.retCogs ? line('COGS from returns', (x.retCogs < 0 ? '+' + rp(-x.retCogs) : '−' + rp(x.retCogs)), x.retCogs < 0 ? 'disc' : 'fee',
+      'restocked refunds come back off COGS; written-off replacements add the unit sent') : '')
     + line('Collab fee', neg(x.collab), 'fee', x.live ? 'not set up yet' : '')
     + line('Gross profit', signed(x.gp), 'big' + (x.gp < 0 ? ' neg' : ''), `${spct(x.gpPct)} of net sales`);
   $('rpOpex').innerHTML = OPEX.map(o => line(o.label, rp(x.opex[o.key]), '', x.rule[o.key] || '')).join('')
-    + line('Total OPEX & expenses', rp(x.opexTotal), 'big');
+    + line('Return shipping', rp(x.retShip || 0), '', 'shipping you paid on returns and replacements')
+    + line('Total OPEX & expenses', rp(x.opexTotal + (x.retShip || 0)), 'big');
   PROD.forEach(([k2]) => {
     const el = $('rp_' + k2); el.disabled = closed;
     if (closed) el.value = fmtIn(x.prod[k2]);
   });
   $('rpProdTotal').innerHTML = line('Total production', rp(x.prodTotal), 'big');
-  $('rpFinal').innerHTML = line('Gross profit', signed(x.gp)) + line('OPEX & expenses', neg(x.opexTotal), 'fee') + line('Production', neg(x.prodTotal), 'fee')
+  $('rpFinal').innerHTML = line('Gross profit', signed(x.gp)) + line('OPEX & expenses', neg(x.opexTotal + (x.retShip || 0)), 'fee') + line('Production', neg(x.prodTotal), 'fee')
     + line('Net profit', signed(x.np), 'big' + (x.np < 0 ? ' neg' : ''), `${spct(x.npPct)} of net sales`);
 
   const checks = closed ? [] : checklist(x), ready = checks.every(c => c.ok);
@@ -227,8 +252,8 @@ async function save(close) {
     const r = row ? row._row : t.free(1)[0];
     const now = isoToSerial(today()) + hmToFrac(nowHM());
     const obj = { 'Month': txt(keyId(k)), 'Period Start': x.f, 'Period End': x.t, 'Status': txt(close ? 'Closed' : 'Open'),
-      'Orders': x.orders, 'Units': x.units, 'Total Revenue': x.rev, 'Discount Given': x.disc, 'E-Commerce Cut': x.cut, 'Net Sales': x.net,
-      'COGS': x.cogs, 'Collab Fee': x.collab, 'Gross Profit': x.gp, 'Gross Margin': x.gpPct, 'Total OPEX': x.opexTotal,
+      'Orders': x.orders, 'Units': x.units, 'Returns': x.returns, 'Total Revenue': x.rev, 'Discount Given': x.disc, 'E-Commerce Cut': x.cut,
+      'Refunds': x.refunds, 'Cut Refunded': x.cutBack, 'Net Sales': x.net, 'COGS': x.cogs, 'Returns COGS': x.retCogs, 'Return Shipping': x.retShip, 'Collab Fee': x.collab, 'Gross Profit': x.gp, 'Gross Margin': x.gpPct, 'Total OPEX': x.opexTotal,
       'Books': x.prod.books == null ? '' : x.prod.books, 'Packaging': x.prod.packaging == null ? '' : x.prod.packaging,
       'Total Production': x.prodTotal, 'Net Profit': x.np, 'Net Margin': x.npPct, 'Updated At': now, 'Closed At': close ? now : '' };
     OPEX.forEach(o => { obj[o.label] = x.opex[o.key]; });

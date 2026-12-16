@@ -89,6 +89,12 @@ Sheet **Share → General access: Restricted**, add each admin as **Editor**.
   (replacement + restock = no change, replacement + write-off = −qty). Refunded units can't be returned again; replaced ones can.
   The Order tab's Status formula shows Refunded / Partly refunded / Replaced, and order cards show the same.
   Returns typed straight into the sheet don't change stock.
+- **Returns in the monthly report** count in the period they are dated (even when the order was in an earlier month).
+  Top Line: **Refunds** and **Fees refunded**; Net Sales = revenue − discount − cut − refunds + fees refunded.
+  Accounts receivable: each platform's payout = sales − cut − refunds + fees refunded − return shipping.
+  Mid Line: **COGS from returns**: a restocked refund takes its COGS back off, a written-off replacement adds the unit sent
+  (refunds written off and restocked replacements change nothing). OPEX & expenses: **Return shipping** (what you paid).
+  The Report tab gets the columns Returns, Refunds, Cut Refunded, Returns COGS and Return Shipping (COGS saved is the total).
 - Columns are matched by **header name**. You can move columns, but don't rename the headers.
 - Delete removes the row from the Order tab. Use the sheet's version history to recover it.
 
