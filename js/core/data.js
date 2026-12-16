@@ -1,15 +1,15 @@
 /* The app's view of the sheet: loaded once per page (getData) and shared by every module as D. */
-import { T, NEED, REPORT_TAB } from './config.js?v=202612150307';
-import { num, frac, phoneShow } from './format.js?v=202612150307';
-import { toSerial, hmToFrac } from './dates.js?v=202612150307';
-import { readTabs, SHEET_IDS } from './sheets.js?v=202612150307';
+import { T, NEED, REPORT_TAB, PKG } from './config.js?v=202612161256';
+import { num, frac, phoneShow } from './format.js?v=202612161256';
+import { toSerial, hmToFrac } from './dates.js?v=202612161256';
+import { readTabs, SHEET_IDS } from './sheets.js?v=202612161256';
 
 export let D = null;
 
 export async function getData() {
   /* the Report tab (closed months) is read too when it exists */
-  const hasReport = REPORT_TAB in SHEET_IDS;
-  const DB = await readTabs(Object.values(T).concat(hasReport ? [REPORT_TAB] : []));
+  const hasReport = REPORT_TAB in SHEET_IDS, hasPkg = Object.values(PKG).every(n => n in SHEET_IDS);
+  const DB = await readTabs(Object.values(T).concat(hasReport ? [REPORT_TAB] : [], hasPkg ? Object.values(PKG) : []));
   const miss = [];
   Object.keys(NEED).forEach(t => NEED[t].forEach(h => { if (!DB[t].has(h)) miss.push(`${t} → ${h}`); }));
   if (miss.length) throw new Error('Missing columns (check the header text): ' + miss.join(', '));
@@ -33,15 +33,26 @@ export async function getData() {
     const after = o['Total Price After Discount'] !== '' ? num(o['Total Price After Discount']) : total - disc;
     return { row: o._row, id: o.ID, date: toSerial(o.Date), time: typeof o.Time === 'number' ? o.Time % 1 : hmToFrac(o.Time),
       platform: String(o.Platform).trim(), custId: o['Customer ID'], prodId: o['Product ID'], qty, unit, total,
-      voucher: String(o['Voucher Code'] || ''), disc, after, note: String(o.Note || ''), cut: num(o['E-Commerce Cut']) };
+      voucher: String(o['Voucher Code'] || ''), disc, after, note: String(o.Note || ''), cut: num(o['E-Commerce Cut']),
+      /* a package sale is one row: Item Type "Package", Package ID filled, Product ID empty */
+      isPkg: /^package$/i.test(String(o['Item Type'] || '').trim()), pkgId: o['Package ID'] === undefined ? '' : o['Package ID'] };
   });
   const pById = {}, cById = {};
   products.forEach(p => pById[p.id] = p); customers.forEach(c => cById[c.id] = c);
   /* every Setting row by name, as stored (numbers stay numbers, 15% is 0.15) */
   const settings = {};
   DB[T.set].rows.forEach(r => { settings[String(r.Config).trim()] = r.Value; });
+  /* packages: values of the formula columns (COGS, Price After Margin, Price After Overhead) as the sheet computed them */
+  const packages = [], pkgPrices = {};
+  if (hasPkg) {
+    const items = DB[PKG.items].rows.map(r => ({ row: r._row, id: r.ID, pkgId: r['Package ID'], prodId: r['Product ID'], qty: r.Qty === '' ? 1 : num(r.Qty) }));
+    DB[PKG.pkg].rows.forEach(r => packages.push({ row: r._row, id: r.ID, name: String(r.Name || '').trim(), margin: frac(r['Target Margin']),
+      status: String(r.Status || '').trim(), active: String(r.Status || '').trim() === 'Active', cogs: num(r.COGS),
+      pam: num(r['Price After Margin']), pao: num(r['Price After Overhead']), items: items.filter(i => String(i.pkgId) === String(r.ID)) }));
+    DB[PKG.price].rows.forEach(r => { if (!r.Status || String(r.Status) === 'Active') pkgPrices[r['Package ID'] + '|' + String(r.Platform).trim()] = num(r.Price); });
+  }
   D = { platforms, products, prices, vouchers, customers, orders, pById, cById, settings, report: hasReport ? DB[REPORT_TAB] : null,
-    prodCols: DB[T.prod].headers };
+    prodCols: DB[T.prod].headers, packages, pkgPrices, hasPkg, pkgById: Object.fromEntries(packages.map(k => [k.id, k])) };
   return D;
 }
 export const priceFor = (pid, plat) => D.prices[pid + '|' + plat];

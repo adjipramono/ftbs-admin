@@ -1,5 +1,5 @@
 /* Horizontal bar list: rows [{label, value, text, sub}] scaled to the largest value. */
-import { esc } from '../core/format.js?v=202612150307';
+import { esc } from '../core/format.js?v=202612161256';
 
 export function barList(rows, empty) {
   if (!rows.length) return `<div class="empty">${empty}</div>`;

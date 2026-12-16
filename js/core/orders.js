@@ -1,12 +1,12 @@
 /* Writing orders to the Order tab (one row per product line), with the matching stock changes. */
-import { T, FMT } from './config.js?v=202612150307';
-import { txt, same, num } from './format.js?v=202612150307';
-import { toSerial } from './dates.js?v=202612150307';
-import { readTabs, rowWrite, fmtReq, commit, api, SHEET_IDS } from './sheets.js?v=202612150307';
-import { voucherBy, discFor, allocate, cutRate } from './data.js?v=202612150307';
-import { stockPlan, addDelta } from './stock.js?v=202612150307';
-import { toast } from './ui.js?v=202612150307';
-import { assertOpen, REPORT_TAB } from './periods.js?v=202612150307';
+import { T, FMT } from './config.js?v=202612161256';
+import { txt, same, num } from './format.js?v=202612161256';
+import { toSerial } from './dates.js?v=202612161256';
+import { readTabs, rowWrite, fmtReq, commit, api, SHEET_IDS } from './sheets.js?v=202612161256';
+import { voucherBy, discFor, allocate, cutRate } from './data.js?v=202612161256';
+import { stockPlan, addDelta } from './stock.js?v=202612161256';
+import { toast } from './ui.js?v=202612161256';
+import { assertOpen, REPORT_TAB } from './periods.js?v=202612161256';
 
 /* the tabs to re-read before a write, plus the Report tab (closed months) when it exists */
 const withReport = names => names.concat(REPORT_TAB in SHEET_IDS ? [REPORT_TAB] : []);

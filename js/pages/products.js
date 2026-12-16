@@ -1,12 +1,12 @@
 /* products.html: stock, sales, COGS and price per platform; a row opens the product page; add a product. */
-import { T, LOW_STOCK, FMT } from '../core/config.js?v=202612150307';
-import { $, actions } from '../core/dom.js?v=202612150307';
-import { esc, rp, num, txt } from '../core/format.js?v=202612150307';
-import { todayS, inRange } from '../core/dates.js?v=202612150307';
-import { D, priceFor } from '../core/data.js?v=202612150307';
-import { readTabs, rowWrite, fmtReq, commit, readFormula, api, SHEET_IDS } from '../core/sheets.js?v=202612150307';
-import { META, loadProductOptions, hasCol, bindSelect, optionsNote } from '../components/product-options.js?v=202612150307';
-import { busy, toast, flash } from '../core/ui.js?v=202612150307';
+import { T, LOW_STOCK, FMT } from '../core/config.js?v=202612161256';
+import { $, actions } from '../core/dom.js?v=202612161256';
+import { esc, rp, num, txt } from '../core/format.js?v=202612161256';
+import { todayS, inRange } from '../core/dates.js?v=202612161256';
+import { D, priceFor } from '../core/data.js?v=202612161256';
+import { readTabs, rowWrite, fmtReq, commit, readFormula, api, SHEET_IDS } from '../core/sheets.js?v=202612161256';
+import { META, loadProductOptions, hasCol, bindSelect, optionsNote } from '../components/product-options.js?v=202612161256';
+import { busy, toast, flash } from '../core/ui.js?v=202612161256';
 
 /* "18.000" or "18000" → 18000; empty → null */
 const parseRp = v => String(v == null ? '' : v).trim() === '' ? null : Number(String(v).replace(/[^\d]/g, '')) || 0;

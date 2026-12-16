@@ -1,9 +1,9 @@
 /* Category / Type dropdowns for products. Options come from the Product tab's own dropdown (data validation)
  * when it has one; otherwise from the values already used, plus "+ New …" to type another. */
-import { T } from '../core/config.js?v=202612150307';
-import { esc } from '../core/format.js?v=202612150307';
-import { readTabs, readDropdowns } from '../core/sheets.js?v=202612150307';
-import { D } from '../core/data.js?v=202612150307';
+import { T } from '../core/config.js?v=202612161256';
+import { esc } from '../core/format.js?v=202612161256';
+import { readTabs, readDropdowns } from '../core/sheets.js?v=202612161256';
+import { D } from '../core/data.js?v=202612161256';
 
 export const META = [{ col: 'Category', key: 'cat', word: 'category' }, { col: 'Type', key: 'type', word: 'type' }];
 let OPTS = null;

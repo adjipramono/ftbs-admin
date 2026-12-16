@@ -1,0 +1,33 @@
+/* Package cards and inline editor */
+.pktools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.pktools .field { flex: 1 1 220px; margin: 0; }
+.pktools .seg { margin: 0; }
+.pkg.off { opacity: .72; }
+.pkh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pknm { font-size: 18px; }
+.pkid { font: 700 13px var(--type); color: var(--muted); }
+.pkcogs { margin-left: auto; font: 400 24px/1 var(--display); white-space: nowrap; }
+.pkcogs small { font: 700 11px var(--type); color: var(--muted); letter-spacing: .08em; margin-right: 6px; vertical-align: middle; }
+.pkitems { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.pkitem { display: block; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); text-decoration: none; font-size: 14px; }
+.pkitem small { display: block; color: var(--muted); font-size: 12px; }
+.pkitem small.neg { color: var(--red); }
+.pkprice { margin-top: 10px; }
+.pkedit { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.card > h2 + #kEditor .pkedit { margin-top: 0; padding-top: 0; border-top: 0; }
+.pklines { display: flex; flex-direction: column; gap: 8px; }
+.pkline { display: flex; align-items: center; gap: 8px; }
+.pkline select { flex: 1 1 auto; min-width: 0; }
+.pkedit .totals .r small { display: block; font-size: 12px; color: var(--muted); }
+.pkedit .totals .r > span:last-child { white-space: nowrap; padding-left: 10px; }
+.pkline .stepper input { width: 52px; text-align: center; padding: 6px 4px; }
+@media (max-width: 640px) {
+  .pktools .btn { width: 100%; }
+  .pkcogs { font-size: 20px; }
+  .pkprice th:nth-child(3), .pkprice td:nth-child(3) { display: none; }
+  .pkline { flex-wrap: wrap; }
+  .pkline select { flex-basis: 100%; }
+  .pkline .stepper { margin-left: auto; }
+}
+.pksave { color: var(--green); font-weight: 700; }
+.pkmore { color: var(--red); font-weight: 700; }

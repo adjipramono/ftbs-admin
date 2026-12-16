@@ -1,14 +1,14 @@
 /* new.html: platform, customer (existing or new), product lines, voucher, note → saved as order lines. */
-import { $, actions } from '../core/dom.js?v=202612150307';
-import { esc, rp, num, plural, same, waNum, idFrom } from '../core/format.js?v=202612150307';
-import { today, nowHM, isoToSerial, hmToFrac } from '../core/dates.js?v=202612150307';
-import { D, getData, priceFor, cutRate, voucherBy, discFor, allocate, prodName, custLabel, groupOrders } from '../core/data.js?v=202612150307';
-import { saveOrder } from '../core/orders.js?v=202612150307';
-import { stockMsg } from '../core/stock.js?v=202612150307';
-import { busy, toast } from '../core/ui.js?v=202612150307';
-import { platformSeg, segSet } from '../components/segmented.js?v=202612150307';
-import { fillDatalists } from '../components/datalists.js?v=202612150307';
-import { closedFor, keyLabel, rangeLabel } from '../core/periods.js?v=202612150307';
+import { $, actions } from '../core/dom.js?v=202612161256';
+import { esc, rp, num, plural, same, waNum, idFrom } from '../core/format.js?v=202612161256';
+import { today, nowHM, isoToSerial, hmToFrac } from '../core/dates.js?v=202612161256';
+import { D, getData, priceFor, cutRate, voucherBy, discFor, allocate, prodName, custLabel, groupOrders } from '../core/data.js?v=202612161256';
+import { saveOrder } from '../core/orders.js?v=202612161256';
+import { stockMsg } from '../core/stock.js?v=202612161256';
+import { busy, toast } from '../core/ui.js?v=202612161256';
+import { platformSeg, segSet } from '../components/segmented.js?v=202612161256';
+import { fillDatalists } from '../components/datalists.js?v=202612161256';
+import { closedFor, keyLabel, rangeLabel } from '../core/periods.js?v=202612161256';
 
 const closedMsg = cp => `${keyLabel(cp.key)} (${rangeLabel(cp)}) is closed on the Reports page: orders can't be added to it. Pick a later date.`;
 

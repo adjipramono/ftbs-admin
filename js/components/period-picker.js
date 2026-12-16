@@ -1,7 +1,7 @@
 /* Day / Week / Month / Range picker with ‹ › navigation. Remembers its state per key for the browser tab.
  *   const picker = periodPicker(el, 'dash', render);   picker.get() → { f, t, pf, pt, label }   picker.mode */
-import { todayS, isoToSerial, sISO, fmtD, dow, monthStart, monthEnd, addMonths } from '../core/dates.js?v=202612150307';
-import { segSet, onSeg } from './segmented.js?v=202612150307';
+import { todayS, isoToSerial, sISO, fmtD, dow, monthStart, monthEnd, addMonths } from '../core/dates.js?v=202612161256';
+import { segSet, onSeg } from './segmented.js?v=202612161256';
 
 export function periodPicker(el, key, onChange) {
   el.classList.add('card', 'period');

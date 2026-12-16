@@ -3,20 +3,20 @@
  * 2. checks sign-in (and the admin password for locked pages);
  * 3. loads the sheet and hands over to the page module in js/pages/ (init, then render).
  * A page module may export init(), render() and refresh(); "↻ Refresh" calls refresh() or reloads and calls render(). */
-import { PAGES, VERSION } from './core/config.js?v=202612150307';
-import { actions } from './core/dom.js?v=202612150307';
-import { initAuth, signIn, signOut } from './core/auth.js?v=202612150307';
-import { getSid, hasToken } from './core/session.js?v=202612150307';
-import { loadSheetIds } from './core/sheets.js?v=202612150307';
-import { getData } from './core/data.js?v=202612150307';
-import { busy, toast } from './core/ui.js?v=202612150307';
-import { loadLock, isUnlocked, lockPages } from './core/page-lock.js?v=202612150307';
-import { mountShell } from './components/shell.js?v=202612150307';
-import { mountHeader } from './components/header.js?v=202612150307';
-import { mountFooter, setSheetTitle } from './components/footer.js?v=202612150307';
-import { mountTitleBar } from './components/title-bar.js?v=202612150307';
-import { fillDatalists } from './components/datalists.js?v=202612150307';
-import { askPassword } from './components/lock-screen.js?v=202612150307';
+import { PAGES, VERSION } from './core/config.js?v=202612161256';
+import { actions } from './core/dom.js?v=202612161256';
+import { initAuth, signIn, signOut } from './core/auth.js?v=202612161256';
+import { getSid, hasToken } from './core/session.js?v=202612161256';
+import { loadSheetIds } from './core/sheets.js?v=202612161256';
+import { getData } from './core/data.js?v=202612161256';
+import { busy, toast } from './core/ui.js?v=202612161256';
+import { loadLock, isUnlocked, lockPages } from './core/page-lock.js?v=202612161256';
+import { mountShell } from './components/shell.js?v=202612161256';
+import { mountHeader } from './components/header.js?v=202612161256';
+import { mountFooter, setSheetTitle } from './components/footer.js?v=202612161256';
+import { mountTitleBar } from './components/title-bar.js?v=202612161256';
+import { fillDatalists } from './components/datalists.js?v=202612161256';
+import { askPassword } from './components/lock-screen.js?v=202612161256';
 
 const page = document.body.dataset.page;
 const cfg = PAGES[page] || {};

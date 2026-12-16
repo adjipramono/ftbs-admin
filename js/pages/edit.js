@@ -1,13 +1,13 @@
 /* edit.html?id=12: change or delete one order line (stock follows). */
-import { $, actions } from '../core/dom.js?v=202612150307';
-import { esc, rp, num, plural, same, idFrom } from '../core/format.js?v=202612150307';
-import { sISO, fracToHM, isoToSerial, hmToFrac } from '../core/dates.js?v=202612150307';
-import { D, priceFor, cutRate, voucherBy, discFor, prodName, custLabel, prodLabel } from '../core/data.js?v=202612150307';
-import { updateOrderLine, deleteOrderLine } from '../core/orders.js?v=202612150307';
-import { addDelta, stockMsg } from '../core/stock.js?v=202612150307';
-import { busy, toast, flash } from '../core/ui.js?v=202612150307';
-import { platformSeg } from '../components/segmented.js?v=202612150307';
-import { closedFor, keyLabel, rangeLabel } from '../core/periods.js?v=202612150307';
+import { $, actions } from '../core/dom.js?v=202612161256';
+import { esc, rp, num, plural, same, idFrom } from '../core/format.js?v=202612161256';
+import { sISO, fracToHM, isoToSerial, hmToFrac } from '../core/dates.js?v=202612161256';
+import { D, priceFor, cutRate, voucherBy, discFor, prodName, custLabel, prodLabel } from '../core/data.js?v=202612161256';
+import { updateOrderLine, deleteOrderLine } from '../core/orders.js?v=202612161256';
+import { addDelta, stockMsg } from '../core/stock.js?v=202612161256';
+import { busy, toast, flash } from '../core/ui.js?v=202612161256';
+import { platformSeg } from '../components/segmented.js?v=202612161256';
+import { closedFor, keyLabel, rangeLabel } from '../core/periods.js?v=202612161256';
 
 let ED = null;
 

@@ -16,6 +16,7 @@ so admins never have to open the sheet itself.
 | `product.html` | One product (`?id=3`): edit category, type, stock and COGS per unit, and set each platform's price with a calculator (fee from Settings, voucher and fee simulation, target margin, break-even) |
 | `settings.html` | View and edit every row of the **Setting** tab (Value column), add new settings |
 | `report.html` | Monthly report (Admin, password): Top Line, what to withdraw from each platform, Mid Line, OPEX & expenses, Production (typed in), Net Profit; **Compile & close** saves the month to the **Report** tab and locks its orders |
+| `packages.html` | Packages (Admin, password): each package's contents, COGS, prices per platform compared with buying the products separately, how many the stock can make and how many were sold; add, edit (name, target margin, status, products × qty), activate/deactivate, delete (only if never sold) |
 | `vouchers.html` | Voucher list with usage (orders, customers, discount given, sales); edit type, value and status, activate/deactivate, add new |
 
 Every page has the same header (logo, navigation, **Admin** menu) and footer (the connected sheet,
@@ -65,6 +66,13 @@ Sheet **Share → General access: Restricted**, add each admin as **Editor**.
   the app offers exactly those options; otherwise it offers the values already used plus “+ New …”.
 - **SKU** is never typed in the app. If the SKU column has a formula in each row, a new product's row gets the formula
   copied from the row above; if one ARRAYFORMULA fills the column, the app leaves the cell alone.
+- **Packages** live in three tabs: **Package** (ID, Name, Target Margin, Status; COGS, Price After Margin and
+  Price After Overhead are formulas), **Product Package** (Package ID, Product ID, Qty) and **Package Pricing**
+  (Package ID, Platform, Price formula, Status). The app writes only the typed columns. A new package's formula
+  cells are copied from an existing package row, and it gets one Package Pricing row per platform with the Price formula
+  copied from an existing row (the formulas are written out when there is no package yet). The overhead share
+  (Overhead Cost ÷ Monthly Qty Sold) is split over the items in the package on purpose.
+  A package that appears in an order (Item Type "Package") can't be deleted; set it Inactive instead.
 - Columns are matched by **header name**. You can move columns, but don't rename the headers.
 - Delete removes the row from the Order tab. Use the sheet's version history to recover it.
 

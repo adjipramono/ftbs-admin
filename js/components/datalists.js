@@ -1,7 +1,7 @@
 /* Suggestions for the customer / product search inputs (<input list="custList"> / list="prodList").
  * Creates the <datalist> elements the page's inputs refer to and fills them from the sheet. */
-import { esc } from '../core/format.js?v=202612150307';
-import { D, custLabel, prodLabel } from '../core/data.js?v=202612150307';
+import { esc } from '../core/format.js?v=202612161256';
+import { D, custLabel, prodLabel } from '../core/data.js?v=202612161256';
 
 const ensure = id => document.getElementById(id) || document.body.appendChild(Object.assign(document.createElement('datalist'), { id }));
 export function fillDatalists() {

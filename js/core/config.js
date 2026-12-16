@@ -1,5 +1,5 @@
 /* App configuration. VERSION is rewritten by scripts/bump-version.mjs. */
-export const VERSION = '202612150307';
+export const VERSION = '202612161256';
 
 /* OAuth Client ID (Google Cloud → Google Auth Platform → Clients). Public by design:
  * it only works on the website addresses you allowed there (e.g. https://adjipramono.github.io). */
@@ -29,6 +29,8 @@ export const LOW_STOCK = 20;
 
 /* optional tab made by the Reports page: one row per month (figures, Open/Closed). Not required to use the app. */
 export const REPORT_TAB = 'Report';
+/* optional package tabs: a package = Package row + its contents (Product Package) + its price per platform (Package Pricing) */
+export const PKG = { pkg: 'Package', items: 'Product Package', price: 'Package Pricing' };
 
 /* every page: which nav item it highlights, whether it is behind the admin password, and its loading text */
 export const PAGES = {
@@ -41,10 +43,11 @@ export const PAGES = {
   customer: { nav: 'customers', loading: 'Opening customer…' },
   products: { nav: 'products', locked: true },
   product: { nav: 'products', locked: true },
+  packages: { nav: 'packages', locked: true },
   vouchers: { nav: 'vouchers', locked: true },
   settings: { nav: 'settings', locked: true },
   report: { nav: 'report', locked: true, loading: 'Preparing the report…' },
 };
 export const NAV = [['dashboard', 'Dashboard'], ['new', 'New order'], ['orders', 'Orders'], ['customers', 'Customers']];
 /* password-locked pages, grouped under the Admin menu */
-export const ADMIN_NAV = [['products', 'Products'], ['vouchers', 'Vouchers'], ['report', 'Reports'], ['settings', 'Settings']];
+export const ADMIN_NAV = [['products', 'Products'], ['packages', 'Packages'], ['vouchers', 'Vouchers'], ['report', 'Reports'], ['settings', 'Settings']];
