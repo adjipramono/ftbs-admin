@@ -1,21 +1,21 @@
 /* dashboard.html: figures for a period, sales trend, top products / customers, platforms, low stock, latest orders. */
-import { LOW_STOCK } from '../core/config.js?v=202612161256';
-import { $, onResize } from '../core/dom.js?v=202612161256';
-import { esc, rp, plural, initials } from '../core/format.js?v=202612161256';
-import { todayS, fmtD, fracToHM, monthStart, monthEnd, addMonths, inRange } from '../core/dates.js?v=202612161256';
-import { D, groupOrders, prodName, custName } from '../core/data.js?v=202612161256';
-import { periodPicker } from '../components/period-picker.js?v=202612161256';
-import { kpiTiles } from '../components/kpi-tiles.js?v=202612161256';
-import { barList } from '../components/bar-list.js?v=202612161256';
-import { trendChart, trendTable } from '../components/trend-chart.js?v=202612161256';
-import { onSeg } from '../components/segmented.js?v=202612161256';
+import { LOW_STOCK } from '../core/config.js?v=202612161310';
+import { $, onResize } from '../core/dom.js?v=202612161310';
+import { esc, rp, plural, initials } from '../core/format.js?v=202612161310';
+import { todayS, fmtD, fracToHM, monthStart, monthEnd, addMonths, inRange } from '../core/dates.js?v=202612161310';
+import { D, groupOrders, custName } from '../core/data.js?v=202612161310';
+import { periodPicker } from '../components/period-picker.js?v=202612161310';
+import { kpiTiles } from '../components/kpi-tiles.js?v=202612161310';
+import { barList } from '../components/bar-list.js?v=202612161310';
+import { trendChart, trendTable } from '../components/trend-chart.js?v=202612161310';
+import { onSeg } from '../components/segmented.js?v=202612161310';
 
 let picker, itemBy = 'rev';
 
 function stats(f, t) {
   const L = D.orders.filter(o => inRange(o, f, t));
   const s = { lines: L, gross: 0, disc: 0, net: 0, cut: 0, units: 0, cogs: 0 };
-  L.forEach(o => { s.gross += o.total; s.disc += o.disc; s.net += o.after; s.cut += o.cut; s.units += o.qty; s.cogs += o.qty * ((D.pById[o.prodId] || {}).cogs || 0); });
+  L.forEach(o => { s.gross += o.total; s.disc += o.disc; s.net += o.after; s.cut += o.cut; s.units += o.units; s.cogs += o.cogs; });
   s.received = s.net - s.cut; s.profit = s.received - s.cogs; s.orders = groupOrders(L).length;
   return s;
 }
@@ -36,7 +36,7 @@ function buckets(P, lines) {
     for (let m = monthStart(P.f); m <= P.t; m = addMonths(m, 1)) { const e = monthEnd(m);
       B.push({ label: fmtD(m, { month: 'short', year: '2-digit' }), tick: true, v: 0, n: 0, test: o => o.date >= m && o.date <= e }); }
   }
-  lines.forEach(o => { const b = B.find(x => x.test(o)); if (b) { b.v += o.after; b.n += o.qty; } });
+  lines.forEach(o => { const b = B.find(x => x.test(o)); if (b) { b.v += o.after; b.n += o.units; } });
   return B;
 }
 export function render() {
@@ -62,12 +62,12 @@ export function render() {
     label: k, value: x.v, text: rp(x.v), sub: `${plural(x.n, 'order')} · fees ${rp(x.cut)}` })), 'No orders in this period');
 
   const byProd = {};
-  s.lines.forEach(o => { const x = byProd[o.prodId] = byProd[o.prodId] || { v: 0, n: 0 }; x.v += o.after; x.n += o.qty; });
-  $('dItems').innerHTML = barList(Object.entries(byProd).map(([id, x]) => ({ label: prodName(id), value: itemBy === 'rev' ? x.v : x.n,
-    text: itemBy === 'rev' ? rp(x.v) : x.n + ' pcs', sub: itemBy === 'rev' ? x.n + ' pcs' : rp(x.v) }))
+  s.lines.forEach(o => { const x = byProd[o.key] = byProd[o.key] || { v: 0, n: 0, name: o.name }; x.v += o.after; x.n += o.units; if (o.isPkg) x.pk = (x.pk || 0) + o.qty; });
+  $('dItems').innerHTML = barList(Object.values(byProd).map(x => ({ label: x.name, value: itemBy === 'rev' ? x.v : x.n,
+    text: itemBy === 'rev' ? rp(x.v) : x.n + ' pcs', sub: (x.pk ? plural(x.pk, 'package') + ' · ' : '') + (itemBy === 'rev' ? x.n + ' pcs' : rp(x.v)) }))
     .sort((a, b) => b.value - a.value).slice(0, 8), 'No products sold in this period');
 
-  const last30 = {}; D.orders.filter(o => inRange(o, todayS() - 29, todayS())).forEach(o => last30[o.prodId] = (last30[o.prodId] || 0) + o.qty);
+  const last30 = {}; D.orders.filter(o => inRange(o, todayS() - 29, todayS())).forEach(o => o.parts.forEach(x => { last30[x.prodId] = (last30[x.prodId] || 0) + x.qty; }));
   const low = D.products.filter(x => x.stock <= LOW_STOCK).sort((a, b) => a.stock - b.stock);
   $('dLow').innerHTML = low.length ? low.map(x => `<div class="row"><div class="info"><b>${esc(x.name)}</b><small>${esc(x.sku)} · ${last30[x.id] || 0} sold in the last 30 days</small></div>
     <span class="pill ${x.stock <= 10 ? 'low' : ''}">${x.stock} left</span></div>`).join('') : `<div class="empty">Every product has more than ${LOW_STOCK} in stock</div>`;
@@ -79,7 +79,7 @@ export function render() {
 
   const recent = groupOrders(D.orders).slice(0, 6);
   $('dRecent').innerHTML = recent.length ? recent.map(g => `<a class="row" href="orders.html#o${esc(g.lines[0].id)}"><div class="avatar">${esc(initials(custName(g.custId)))}</div>
-    <div class="info"><b>${esc(custName(g.custId))}</b><small>${esc(g.platform)} · ${fmtD(g.date, { day: 'numeric', month: 'short' })} ${fracToHM(g.time)} · ${g.lines.map(o => esc(prodName(o.prodId)) + (o.qty > 1 ? ' ×' + o.qty : '')).join(', ')}</small></div>
+    <div class="info"><b>${esc(custName(g.custId))}</b><small>${esc(g.platform)} · ${fmtD(g.date, { day: 'numeric', month: 'short' })} ${fracToHM(g.time)} · ${g.lines.map(o => esc(o.name) + (o.qty > 1 ? ' ×' + o.qty : '')).join(', ')}</small></div>
     <div class="amt">${rp(g.after)}</div></a>`).join('') : '<div class="empty">No orders yet</div>';
 }
 export function init() {

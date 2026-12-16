@@ -73,6 +73,12 @@ Sheet **Share → General access: Restricted**, add each admin as **Editor**.
   copied from an existing row (the formulas are written out when there is no package yet). The overhead share
   (Overhead Cost ÷ Monthly Qty Sold) is split over the items in the package on purpose.
   A package that appears in an order (Item Type "Package") can't be deleted; set it Inactive instead.
+- **Selling a package**: on New order, search the package by name (“Package: … #P1”, Active packages only) and add it like a product.
+  It is saved as **one** Order row: Item Type `Package`, Package ID filled, Product ID empty, Unit Price from **Package Pricing**
+  for that platform (typed over if needed). Single products are saved with Item Type `Single`. Stock: each product inside comes out
+  (qty × its Qty in Product Package); editing or deleting the line puts them back. COGS of a package line (dashboard, customer,
+  report) is the sum of its products' COGS. **Units** (dashboard, orders, customer, report) count the products inside: 2 packages of 2 products = 4 units; the Order tab's Qty stays the number of packages. Stock moves and COGS use the package's contents **as they are now**, so don't change the
+  contents of a package that was already sold; make a new package instead.
 - Columns are matched by **header name**. You can move columns, but don't rename the headers.
 - Delete removes the row from the Order tab. Use the sheet's version history to recover it.
 

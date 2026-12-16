@@ -2,14 +2,14 @@
  * A package is a Package row (Name, Target Margin, Status; COGS and prices are the sheet's formulas),
  * its contents in Product Package (Product ID × Qty) and one Package Pricing row per platform.
  * Prices are never typed here: they follow from the contents, the Target Margin and Settings. */
-import { PKG, FMT } from '../core/config.js?v=202612161256';
-import { $, actions } from '../core/dom.js?v=202612161256';
-import { esc, rp, num, pct, txt, plural, same, frac } from '../core/format.js?v=202612161256';
-import { kpiTiles } from '../components/kpi-tiles.js?v=202612161256';
-import { D, getData } from '../core/data.js?v=202612161256';
-import { readTabs, rowWrite, fmtReq, commit, api, readFormula, SHEET_IDS } from '../core/sheets.js?v=202612161256';
-import { busy, toast } from '../core/ui.js?v=202612161256';
-import { pkgCalc, separatePrice, canMake, contentsLabel, OVERHEAD_KEY, MONTHLY_QTY_KEY } from '../core/packages.js?v=202612161256';
+import { PKG, FMT } from '../core/config.js?v=202612161310';
+import { $, actions } from '../core/dom.js?v=202612161310';
+import { esc, rp, num, pct, txt, plural, same, frac } from '../core/format.js?v=202612161310';
+import { kpiTiles } from '../components/kpi-tiles.js?v=202612161310';
+import { D, getData } from '../core/data.js?v=202612161310';
+import { readTabs, rowWrite, fmtReq, commit, api, readFormula, SHEET_IDS } from '../core/sheets.js?v=202612161310';
+import { busy, toast } from '../core/ui.js?v=202612161310';
+import { pkgCalc, separatePrice, canMake, contentsLabel, OVERHEAD_KEY, MONTHLY_QTY_KEY } from '../core/packages.js?v=202612161310';
 
 /* KS.edit: null, 'new' or a package id; KS.draft: { name, margin (%), status, items: [{ prodId, qty }] } */
 const KS = { edit: null, draft: null, filter: 'all', q: '' };
@@ -128,6 +128,7 @@ function renderEditor() {
       <div class="field"><label for="keMargin">Target margin %</label><input id="keMargin" type="number" inputmode="decimal" min="0" max="99" step="any" value="${esc(d.margin)}" placeholder="e.g. 50"></div>
       <div class="field"><label for="keStatus">Status</label><select id="keStatus"><option value="Active"${d.status === 'Active' ? ' selected' : ''}>Active</option><option value="Inactive"${d.status !== 'Active' ? ' selected' : ''}>Inactive</option></select></div>
     </div>
+    ${KS.edit !== 'new' && sold(KS.edit).length ? `<div class="hint warnline">Sold in ${plural(sold(KS.edit).length, 'order')}. Those orders take stock and COGS from the contents as they are now, so changing the products inside changes them too (and editing or deleting such an order moves the new contents' stock). For different contents, add a new package and set this one Inactive.</div>` : ''}
     <label style="margin-top:12px">Products inside</label>
     <div class="pklines">${d.items.map((it, i) => `<div class="pkline">
       <select data-k="prod" data-i="${i}" aria-label="Product"><option value="">Pick a product…</option>${D.products.map(p => `<option value="${esc(p.id)}"${same(p.id, it.prodId) ? ' selected' : ''}${!same(p.id, it.prodId) && used.has(String(p.id)) ? ' disabled' : ''}>${esc(p.name)}${p.sku ? ' · ' + esc(p.sku) : ''}</option>`).join('')}</select>

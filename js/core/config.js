@@ -1,5 +1,5 @@
 /* App configuration. VERSION is rewritten by scripts/bump-version.mjs. */
-export const VERSION = '202612161256';
+export const VERSION = '202612161310';
 
 /* OAuth Client ID (Google Cloud → Google Auth Platform → Clients). Public by design:
  * it only works on the website addresses you allowed there (e.g. https://adjipramono.github.io). */

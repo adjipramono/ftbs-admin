@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>New order · FTBS Order Admin</title>
 <meta name="theme-color" content="#2A4E2C">
-<link rel="stylesheet" href="css/app.css?v=202612161256">
-<script type="module" src="js/main.js?v=202612161256"></script>
+<link rel="stylesheet" href="css/app.css?v=202612161310">
+<script type="module" src="js/main.js?v=202612161310"></script>
 </head>
 <body data-page="new">
 <main>
@@ -33,14 +33,14 @@
     </div>
   </div>
   <div class="card">
-    <h2><span class="num">3</span>Products</h2>
+    <h2><span class="num">3</span>Products &amp; packages</h2>
     <div class="adder">
-      <div class="field"><label for="prodInput">Product</label>
-        <input id="prodInput" list="prodList" placeholder="Type to search…" autocomplete="off"></div>
+      <div class="field"><label for="prodInput">Product or package</label>
+        <input id="prodInput" list="prodList" placeholder="Type a product or package…" autocomplete="off"></div>
       <div class="field"><label for="qty">Qty</label><input id="qty" type="number" inputmode="numeric" min="1" step="1" placeholder="1"></div>
       <div class="field pricef"><label for="unitPrice">Unit price (Rp)</label><input id="unitPrice" type="number" inputmode="numeric" min="0" step="1000"></div>
       <div class="add"><div class="hint" id="prodHint" style="margin:0 0 8px"></div>
-        <button class="btn accent full" type="button" data-action="line-add">+ Add product</button></div>
+        <button class="btn accent full" type="button" data-action="line-add">+ Add</button></div>
     </div>
     <div class="lines" id="lines"></div>
   </div>

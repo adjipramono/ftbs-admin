@@ -1,13 +1,13 @@
 /* customer.html?id=12: one customer's figures, monthly spending, favourites and transaction log. */
-import { $, onResize } from '../core/dom.js?v=202612161256';
-import { esc, rp, plural, initials, dec, same } from '../core/format.js?v=202612161256';
-import { todayS, sDate, fmtD, monthStart, monthEnd, addMonths } from '../core/dates.js?v=202612161256';
-import { D, groupOrders, prodName } from '../core/data.js?v=202612161256';
-import { kpiTiles } from '../components/kpi-tiles.js?v=202612161256';
-import { barList } from '../components/bar-list.js?v=202612161256';
-import { trendChart, trendTable } from '../components/trend-chart.js?v=202612161256';
-import { orderCard } from '../components/order-card.js?v=202612161256';
-import { waLink } from '../components/icons.js?v=202612161256';
+import { $, onResize } from '../core/dom.js?v=202612161310';
+import { esc, rp, plural, initials, dec, same } from '../core/format.js?v=202612161310';
+import { todayS, sDate, fmtD, monthStart, monthEnd, addMonths } from '../core/dates.js?v=202612161310';
+import { D, groupOrders } from '../core/data.js?v=202612161310';
+import { kpiTiles } from '../components/kpi-tiles.js?v=202612161310';
+import { barList } from '../components/bar-list.js?v=202612161310';
+import { trendChart, trendTable } from '../components/trend-chart.js?v=202612161310';
+import { orderCard } from '../components/order-card.js?v=202612161310';
+import { waLink } from '../components/icons.js?v=202612161310';
 
 const CU = { year: 'all', G: [] };
 
@@ -28,7 +28,7 @@ export function render() {
   document.title = `${c.name} · FTBS Order Admin`;
   const G = groupOrders(D.orders.filter(o => same(o.custId, c.id))), lines = G.flatMap(g => g.lines), n = G.length;
   const s = { spent: 0, gross: 0, disc: 0, cut: 0, units: 0, cogs: 0 };
-  lines.forEach(o => { s.spent += o.after; s.gross += o.total; s.disc += o.disc; s.cut += o.cut; s.units += o.qty; s.cogs += o.qty * ((D.pById[o.prodId] || {}).cogs || 0); });
+  lines.forEach(o => { s.spent += o.after; s.gross += o.total; s.disc += o.disc; s.cut += o.cut; s.units += o.units; s.cogs += o.cogs; });
   const profit = s.spent - s.cut - s.cogs;
   const first = n ? G[n - 1].date : null, last = n ? G[0].date : null;
   const since = last != null ? todayS() - last : null;
@@ -61,15 +61,15 @@ export function render() {
     let m = Math.max(monthStart(first), addMonths(monthStart(todayS()), -23));
     for (; m <= todayS(); m = addMonths(m, 1)) { const e = monthEnd(m); B.push({ label: fmtD(m, { month: 'short', year: '2-digit' }), v: 0, n: 0, f: m, t: e }); }
     const every = Math.ceil(B.length / 12); B.forEach((b, i) => b.tick = i % every === 0 || i === B.length - 1);
-    lines.forEach(o => { const b = B.find(x => o.date >= x.f && o.date <= x.t); if (b) { b.v += o.after; b.n += o.qty; } });
+    lines.forEach(o => { const b = B.find(x => o.date >= x.f && o.date <= x.t); if (b) { b.v += o.after; b.n += o.units; } });
   }
   if (B.length) trendChart($('cuTrend'), B); else $('cuTrend').innerHTML = '<div class="empty">No orders yet</div>';
   $('cuTrendTbl').innerHTML = trendTable(B, ['Month', 'Spent', 'Items'], 'No orders');
 
   const byProd = {};
-  G.forEach(g => g.lines.forEach(o => { const x = byProd[o.prodId] = byProd[o.prodId] || { q: 0, v: 0, orders: new Set() }; x.q += o.qty; x.v += o.after; x.orders.add(g.key); }));
-  $('cuProds').innerHTML = barList(Object.entries(byProd).sort((a, b) => b[1].q - a[1].q || b[1].v - a[1].v).slice(0, 8).map(([pid, x]) => ({
-    label: prodName(pid), value: x.q, text: x.q + ' pcs', sub: `${rp(x.v)} · in ${plural(x.orders.size, 'order')}` })), 'No products bought yet');
+  G.forEach(g => g.lines.forEach(o => { const x = byProd[o.key] = byProd[o.key] || { q: 0, v: 0, orders: new Set(), name: o.name }; x.q += o.units; x.pk = (x.pk || 0) + (o.isPkg ? o.qty : 0); x.v += o.after; x.orders.add(g.key); }));
+  $('cuProds').innerHTML = barList(Object.values(byProd).sort((a, b) => b.q - a.q || b.v - a.v).slice(0, 8).map(x => ({
+    label: x.name, value: x.q, text: x.q + ' pcs', sub: `${x.pk ? plural(x.pk, 'package') + ' · ' : ''}${rp(x.v)} · in ${plural(x.orders.size, 'order')}` })), 'No products bought yet');
 
   const byPlat = {};
   G.forEach(g => { const x = byPlat[g.platform] = byPlat[g.platform] || { n: 0, v: 0 }; x.n++; x.v += g.after; });

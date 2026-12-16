@@ -1,5 +1,5 @@
 /* Segmented control: <div class="seg"><button data-v="a">…</button>…</div>, one button "on". */
-import { esc } from '../core/format.js?v=202612161256';
+import { esc } from '../core/format.js?v=202612161310';
 
 export function segSet(el, v) { el.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
 export function segValue(el) { const b = el.querySelector('button.on'); return b ? b.dataset.v : ''; }

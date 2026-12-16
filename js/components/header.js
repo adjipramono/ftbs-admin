@@ -1,7 +1,7 @@
 /* Site header: logo + main navigation + the Admin dropdown (password-locked pages). */
-import { NAV, ADMIN_NAV } from '../core/config.js?v=202612161256';
-import { $, actions } from '../core/dom.js?v=202612161256';
-import { icon } from './icons.js?v=202612161256';
+import { NAV, ADMIN_NAV } from '../core/config.js?v=202612161310';
+import { $, actions } from '../core/dom.js?v=202612161310';
+import { icon } from './icons.js?v=202612161310';
 
 const navLink = (k, t, active) => `<a href="${k}.html"${k === active ? ' class="on" aria-current="page"' : ''}>${icon(k)}${t}</a>`;
 

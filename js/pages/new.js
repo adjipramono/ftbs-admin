@@ -1,18 +1,31 @@
-/* new.html: platform, customer (existing or new), product lines, voucher, note → saved as order lines. */
-import { $, actions } from '../core/dom.js?v=202612161256';
-import { esc, rp, num, plural, same, waNum, idFrom } from '../core/format.js?v=202612161256';
-import { today, nowHM, isoToSerial, hmToFrac } from '../core/dates.js?v=202612161256';
-import { D, getData, priceFor, cutRate, voucherBy, discFor, allocate, prodName, custLabel, groupOrders } from '../core/data.js?v=202612161256';
-import { saveOrder } from '../core/orders.js?v=202612161256';
-import { stockMsg } from '../core/stock.js?v=202612161256';
-import { busy, toast } from '../core/ui.js?v=202612161256';
-import { platformSeg, segSet } from '../components/segmented.js?v=202612161256';
-import { fillDatalists } from '../components/datalists.js?v=202612161256';
-import { closedFor, keyLabel, rangeLabel } from '../core/periods.js?v=202612161256';
+/* new.html: platform, customer (existing or new), product and package lines, voucher, note → saved as order lines.
+ * A package is one line (one Order row) priced from Package Pricing; its products come out of stock. */
+import { $, actions } from '../core/dom.js?v=202612161310';
+import { esc, rp, num, plural, same, waNum, idFrom } from '../core/format.js?v=202612161310';
+import { today, nowHM, isoToSerial, hmToFrac } from '../core/dates.js?v=202612161310';
+import { D, getData, priceFor, pkgPriceFor, cutRate, voucherBy, discFor, allocate, prodName, custLabel, groupOrders, itemRef, pkgParts, pkgContents } from '../core/data.js?v=202612161310';
+import { canMake } from '../core/packages.js?v=202612161310';
+import { saveOrder } from '../core/orders.js?v=202612161310';
+import { stockMsg } from '../core/stock.js?v=202612161310';
+import { busy, toast } from '../core/ui.js?v=202612161310';
+import { platformSeg, segSet } from '../components/segmented.js?v=202612161310';
+import { fillDatalists } from '../components/datalists.js?v=202612161310';
+import { closedFor, keyLabel, rangeLabel } from '../core/periods.js?v=202612161310';
 
 const closedMsg = cp => `${keyLabel(cp.key)} (${rangeLabel(cp)}) is closed on the Reports page: orders can't be added to it. Pick a later date.`;
 
 const NF = { platform: '', lines: [] };
+/* a line is { prodId, qty, unit, auto } or { pkgId, qty, unit, auto } */
+const listPrice = (l, plat) => l.pkgId ? pkgPriceFor(l.pkgId, plat) : priceFor(l.prodId, plat);
+const lineItem = l => l.pkgId ? D.pkgById[l.pkgId] : D.pById[l.prodId];
+const sameItem = (a, b) => a.pkgId ? same(a.pkgId, b.pkgId) : !b.pkgId && same(a.prodId, b.prodId);
+/* units each product needs over all lines (a product sold alone and inside a package adds up) */
+function needs() {
+  const m = {};
+  NF.lines.forEach(l => (l.pkgId ? pkgParts(l.pkgId, l.qty) : [{ prodId: l.prodId, qty: l.qty }]).forEach(x => { m[x.prodId] = (m[x.prodId] || 0) + x.qty; }));
+  return m;
+}
+const shortOf = l => { const m = needs(); return (l.pkgId ? pkgParts(l.pkgId, 1) : [{ prodId: l.prodId }]).map(x => D.pById[x.prodId]).filter(p => !p || m[p.id] > p.stock); };
 
 export function init() {
   $('oDate').value = today(); $('oTime').value = nowHM();
@@ -41,7 +54,7 @@ export function init() {
 }
 function setPlatform(v) {
   NF.platform = v;
-  NF.lines.forEach(l => { if (l.auto) { const pr = priceFor(l.prodId, v); if (pr != null) l.unit = pr; } });
+  NF.lines.forEach(l => { if (l.auto) { const pr = listPrice(l, v); if (pr != null) l.unit = pr; } });
   if ($('prodInput').value) pickProd();
   render(); saveDraft();
 }
@@ -58,22 +71,29 @@ function toggleNewCust() {
   saveDraft();
 }
 function pickProd() {
-  const p = D.pById[idFrom($('prodInput').value)]; if (!p) return;
-  const pr = priceFor(p.id, NF.platform);
+  const ref = itemRef($('prodInput').value); if (!ref) return;
+  const pr = listPrice(ref, NF.platform);
   $('unitPrice').value = pr != null ? pr : '';
   $('unitPrice').dataset.auto = pr != null ? String(pr) : '';
-  $('prodHint').textContent = `${p.stock} in stock` + (pr == null ? ` · no ${NF.platform} price in Product Pricing, type the price` : '');
+  if (ref.pkgId) {
+    const k = D.pkgById[ref.pkgId], mk = canMake(k.items);
+    $('prodHint').textContent = `${pkgContents(k.id)} · stock makes ${mk.n}` + (pr == null ? ` · no ${NF.platform} price in Package Pricing, type the price` : '');
+  } else {
+    const p = D.pById[ref.prodId];
+    $('prodHint').textContent = `${p.stock} in stock` + (pr == null ? ` · no ${NF.platform} price in Product Pricing, type the price` : '');
+  }
   if (!$('qty').value) $('qty').value = 1;
 }
 function addLine() {
-  const p = D.pById[idFrom($('prodInput').value)];
-  if (!p) return toast('Pick a product from the list.', true);
+  const ref = itemRef($('prodInput').value);
+  if (!ref) return toast('Pick a product or package from the list.', true);
+  if (ref.pkgId && !D.pkgById[ref.pkgId].items.length) return toast(`${D.pkgById[ref.pkgId].name} has no products inside. Add them on the Packages page.`, true);
   const qty = Math.round(num($('qty').value)), unit = Math.round(num($('unitPrice').value));
   if (qty < 1) return toast('Quantity must be at least 1.', true);
   if (unit <= 0) return toast('Enter the unit price.', true);
   const auto = $('unitPrice').dataset.auto === String(unit);
-  const existing = NF.lines.find(l => same(l.prodId, p.id) && l.unit === unit);
-  if (existing) existing.qty += qty; else NF.lines.push({ prodId: p.id, qty, unit, auto });
+  const existing = NF.lines.find(l => sameItem(ref, l) && l.unit === unit);
+  if (existing) existing.qty += qty; else NF.lines.push(Object.assign({}, ref, { qty, unit, auto }));
   $('prodInput').value = ''; $('qty').value = ''; $('unitPrice').value = ''; $('prodHint').textContent = '';
   render(); saveDraft(); $('prodInput').focus();
 }
@@ -84,19 +104,21 @@ function calc() {
   const v = voucherBy($('voucherSel').value), disc = discFor(v, sub), after = sub - disc;
   const discs = allocate(disc, totals), rate = cutRate(NF.platform);
   const cut = totals.reduce((a, t, i) => a + Math.round((t - discs[i]) * rate), 0);
-  return { sub, disc, after, cut, rate, net: after - cut, units: NF.lines.reduce((a, l) => a + l.qty, 0) };
+  return { sub, disc, after, cut, rate, net: after - cut, units: NF.lines.reduce((a, l) => a + (l.pkgId ? pkgParts(l.pkgId, l.qty).reduce((b, x) => b + x.qty, 0) || l.qty : l.qty), 0) };
 }
 export function render() {
   $('lines').innerHTML = NF.lines.length ? NF.lines.map((l, i) => {
-    const p = D.pById[l.prodId] || { name: '#' + l.prodId, stock: 0, sku: '' };
-    const listP = priceFor(l.prodId, NF.platform);
-    return `<div class="line"><div class="info"><div class="item">${esc(p.name)}</div>
-      <div class="meta">${esc(p.sku)} · ${rp(l.unit)} each${listP != null && listP !== l.unit ? ` <span class="warn">(${esc(NF.platform)} list price ${rp(listP)})</span>` : ''}
-      · ${l.qty > p.stock ? `<span class="warn">only ${p.stock} in stock</span>` : p.stock + ' in stock'}</div></div>
+    const listP = listPrice(l, NF.platform), short = shortOf(l), it = lineItem(l);
+    const head = l.pkgId ? `<span class="pill pkgpill">Package</span> ${esc(it ? it.name : 'Package #' + l.pkgId)}` : esc(it ? it.name : 'Product #' + l.prodId);
+    const stock = l.pkgId ? (short.length ? `<span class="warn">not enough ${short.map(p => esc(p ? p.name : '?') + ' (' + (p ? p.stock : 0) + ' left)').join(', ')}</span>` : esc(pkgContents(l.pkgId)))
+      : short.length ? `<span class="warn">only ${it ? it.stock : 0} in stock</span>` : (it ? it.stock : 0) + ' in stock';
+    return `<div class="line"><div class="info"><div class="item">${head}</div>
+      <div class="meta">${!l.pkgId && it && it.sku ? esc(it.sku) + ' · ' : ''}${rp(l.unit)} each${listP != null && listP !== l.unit ? ` <span class="warn">(${esc(NF.platform)} list price ${rp(listP)})</span>` : ''}
+      · ${stock}</div></div>
       <div class="stepper"><button type="button" data-action="line-step" data-i="${i}" data-k="-1" aria-label="Less">−</button><b>${l.qty}</b><button type="button" data-action="line-step" data-i="${i}" data-k="1" aria-label="More">+</button></div>
       <div class="price">${rp(l.qty * l.unit)}</div>
       <button class="x" type="button" data-action="line-remove" data-i="${i}" aria-label="Remove">×</button></div>`;
-  }).join('') : '<div class="empty">No products yet. Search a product above and tap “Add”.</div>';
+  }).join('') : '<div class="empty">No products yet. Search a product or package above and tap “Add”.</div>';
   const c = calc();
   $('totals').innerHTML = `<div class="r"><span>Subtotal (${plural(c.units, 'item')})</span><span>${rp(c.sub)}</span></div>
     ${c.disc ? `<div class="r disc"><span>Voucher ${esc($('voucherSel').value)}</span><span>−${rp(c.disc)}</span></div>` : ''}
@@ -126,12 +148,12 @@ function collect() {
   }
   if (!NF.lines.length) throw new Error('Add at least one product.');
   return { date: isoToSerial(date), time: hmToFrac(time || '00:00'), platform: NF.platform, customer,
-    lines: NF.lines.map(l => ({ prodId: l.prodId, qty: l.qty, unit: l.unit })), voucher: $('voucherSel').value, note: $('note').value.trim() };
+    lines: NF.lines.map(l => l.pkgId ? { pkgId: l.pkgId, qty: l.qty, unit: l.unit } : { prodId: l.prodId, qty: l.qty, unit: l.unit }), voucher: $('voucherSel').value, note: $('note').value.trim() };
 }
 async function submitNew() {
   let p; try { p = collect(); } catch (e) { return toast(e.message, true); }
-  const short = NF.lines.filter(l => l.qty > (D.pById[l.prodId] || {}).stock);
-  if (short.length && !confirm(`Not enough stock for ${short.map(l => prodName(l.prodId)).join(', ')}. Save anyway?`)) return;
+  const m = needs(), short = Object.keys(m).filter(id => m[id] > ((D.pById[id] || {}).stock || 0));
+  if (short.length && !confirm(`Not enough stock for ${short.map(id => `${prodName(id)} (needs ${m[id]}, has ${(D.pById[id] || {}).stock || 0})`).join(', ')}. Save anyway?`)) return;
   $('btnSave').disabled = true; busy(true, 'Saving the order…');
   try {
     const r = await saveOrder(p);
@@ -160,7 +182,7 @@ function restoreDraft() {
   let f = null; try { f = JSON.parse(sessionStorage.getItem('ftbs_draft') || 'null'); } catch (e) {}
   if (!f) return;
   if (D.platforms.some(p => p.name === f.platform)) { NF.platform = f.platform; segSet($('platSeg'), f.platform); }
-  NF.lines = (f.lines || []).filter(l => D.pById[l.prodId]);
+  NF.lines = (f.lines || []).filter(l => l.pkgId ? D.pkgById[l.pkgId] : D.pById[l.prodId]);
   $('custSearch').value = f.cust || ''; $('custNew').checked = !!f.custNew; $('cName').value = f.cName || ''; $('cPhone').value = f.cPhone || '';
   $('voucherSel').value = f.voucher || ''; $('note').value = f.note || '';
   if (f.date) $('oDate').value = f.date; if (f.time) $('oTime').value = f.time;

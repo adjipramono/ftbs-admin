@@ -2,15 +2,15 @@
  * Top Line, Accounts Receivable per platform, Mid Line, OPEX & Expenses and Production, then Compile to close it.
  * Open months are calculated live from the Order tab (and can be saved as a draft row in the Report tab);
  * closed months show the figures saved when they were closed, and their orders are locked in the app. */
-import { T, FMT, REPORT_TAB } from '../core/config.js?v=202612161256';
-import { $, actions } from '../core/dom.js?v=202612161256';
-import { esc, rp, pct, num, frac, txt, plural } from '../core/format.js?v=202612161256';
-import { todayS, today, nowHM, isoToSerial, hmToFrac, fmtD, inRange, toSerial } from '../core/dates.js?v=202612161256';
-import { D, getData, groupOrders, prodName } from '../core/data.js?v=202612161256';
-import { readTabs, rowWrite, fmtReq, commit, api, loadSheetIds, letter, q, SHEET_IDS } from '../core/sheets.js?v=202612161256';
-import { periodDays, periodRange, periodKeyOf, keyLabel, keyId, idKey, rangeLabel, reportRow, START_KEY, END_KEY } from '../core/periods.js?v=202612161256';
-import { busy, toast } from '../core/ui.js?v=202612161256';
-import { kpiTiles } from '../components/kpi-tiles.js?v=202612161256';
+import { T, FMT, REPORT_TAB } from '../core/config.js?v=202612161310';
+import { $, actions } from '../core/dom.js?v=202612161310';
+import { esc, rp, pct, num, frac, txt, plural } from '../core/format.js?v=202612161310';
+import { todayS, today, nowHM, isoToSerial, hmToFrac, fmtD, inRange, toSerial } from '../core/dates.js?v=202612161310';
+import { D, getData, groupOrders } from '../core/data.js?v=202612161310';
+import { readTabs, rowWrite, fmtReq, commit, api, loadSheetIds, letter, q, SHEET_IDS } from '../core/sheets.js?v=202612161310';
+import { periodDays, periodRange, periodKeyOf, keyLabel, keyId, idKey, rangeLabel, reportRow, START_KEY, END_KEY } from '../core/periods.js?v=202612161310';
+import { busy, toast } from '../core/ui.js?v=202612161310';
+import { kpiTiles } from '../components/kpi-tiles.js?v=202612161310';
 
 /* OPEX rules. Amounts and rates live in the Setting tab (rows added with these defaults when missing):
  * min + pct → the higher of the minimum and that % of Gross Profit; amt (× count) → fixed. */
@@ -67,11 +67,11 @@ function compute(k) {
   lines.forEach(o => { if (o.platform && !names.includes(o.platform)) names.push(o.platform); });
   const disb = names.map(n => { const l = lines.filter(o => o.platform === n);
     return { name: n, after: sum(l, o => o.after), cut: sum(l, o => o.cut), value: sum(l, o => o.after - o.cut), orders: groupOrders(l).length }; });
-  const cogs = sum(lines, o => o.qty * ((D.pById[o.prodId] || {}).cogs || 0)), collab = 0;
+  const cogs = sum(lines, o => o.cogs), collab = 0;
   const net = rev - disc - cut, gp = net - cogs - collab, op = opexOf(gp);
   const prod = { books: RP.input.books, packaging: RP.input.packaging };
   const prodTotal = (prod.books || 0) + (prod.packaging || 0), np = gp - op.total - prodTotal;
-  return { k, f, t, days, lines, orders: groupOrders(lines).length, units: sum(lines, o => o.qty), rev, disc, cut, net, disb, cogs, collab,
+  return { k, f, t, days, lines, orders: groupOrders(lines).length, units: sum(lines, o => o.units), rev, disc, cut, net, disb, cogs, collab,
     gp, gpPct: net ? gp / net : 0, opex: op.v, rule: op.rule, opexTotal: op.total, prod, prodTotal, np, npPct: net ? np / net : 0, live: true };
 }
 /* saved figures of a closed month from its Report tab row */
@@ -94,7 +94,7 @@ function checklist(x) {
   items.push({ ok: ended, text: ended ? `Period ended on ${fmtD(x.t, { day: 'numeric', month: 'short', year: 'numeric' })}`
     : `Period still running: it can be closed from ${fmtD(x.t + 1, { day: 'numeric', month: 'short', year: 'numeric' })}` });
   PROD.forEach(([k, l]) => items.push({ ok: x.prod[k] != null, text: x.prod[k] != null ? `${l} cost entered` : `Enter the ${l.toLowerCase()} cost (0 if none)` }));
-  const noCogs = [...new Set(x.lines.filter(o => !((D.pById[o.prodId] || {}).cogs > 0)).map(o => prodName(o.prodId)))];
+  const noCogs = [...new Set(x.lines.filter(o => o.noCogs).map(o => o.name))];
   items.push({ ok: !noCogs.length, text: noCogs.length ? `No COGS in the Product tab for: ${noCogs.join(', ')}` : 'Every product sold has a COGS' });
   const noPlat = [...new Set(x.lines.filter(o => !D.platforms.some(p => p.name === o.platform)).map(o => o.platform || '(empty)'))];
   items.push({ ok: !noPlat.length, text: noPlat.length ? `No “… Cut” fee in Settings for platform: ${noPlat.join(', ')}` : 'Every platform has a fee in Settings' });
@@ -129,7 +129,7 @@ export function render() {
   $('rpAr').innerHTML = x.disb.map(p => line(`${esc(p.name)} disbursement`, rp(p.value), '',
     p.after != null ? `${rp(p.after)} sales − ${rp(p.cut)} cut · ${plural(p.orders, 'order')}` : '')).join('')
     + line('Total to withdraw', rp(x.disb.reduce((a, p) => a + p.value, 0)), 'big');
-  $('rpMid').innerHTML = line('Net sales', rp(x.net)) + line('COGS', neg(x.cogs), 'fee', x.live ? 'qty × COGS in the Product tab' : '')
+  $('rpMid').innerHTML = line('Net sales', rp(x.net)) + line('COGS', neg(x.cogs), 'fee', x.live ? 'qty × COGS in the Product tab (a package: its products)' : '')
     + line('Collab fee', neg(x.collab), 'fee', x.live ? 'not set up yet' : '')
     + line('Gross profit', signed(x.gp), 'big' + (x.gp < 0 ? ' neg' : ''), `${spct(x.gpPct)} of net sales`);
   $('rpOpex').innerHTML = OPEX.map(o => line(o.label, rp(x.opex[o.key]), '', x.rule[o.key] || '')).join('')

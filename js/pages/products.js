@@ -1,12 +1,12 @@
 /* products.html: stock, sales, COGS and price per platform; a row opens the product page; add a product. */
-import { T, LOW_STOCK, FMT } from '../core/config.js?v=202612161256';
-import { $, actions } from '../core/dom.js?v=202612161256';
-import { esc, rp, num, txt } from '../core/format.js?v=202612161256';
-import { todayS, inRange } from '../core/dates.js?v=202612161256';
-import { D, priceFor } from '../core/data.js?v=202612161256';
-import { readTabs, rowWrite, fmtReq, commit, readFormula, api, SHEET_IDS } from '../core/sheets.js?v=202612161256';
-import { META, loadProductOptions, hasCol, bindSelect, optionsNote } from '../components/product-options.js?v=202612161256';
-import { busy, toast, flash } from '../core/ui.js?v=202612161256';
+import { T, LOW_STOCK, FMT } from '../core/config.js?v=202612161310';
+import { $, actions } from '../core/dom.js?v=202612161310';
+import { esc, rp, num, txt } from '../core/format.js?v=202612161310';
+import { todayS, inRange } from '../core/dates.js?v=202612161310';
+import { D, priceFor } from '../core/data.js?v=202612161310';
+import { readTabs, rowWrite, fmtReq, commit, readFormula, api, SHEET_IDS } from '../core/sheets.js?v=202612161310';
+import { META, loadProductOptions, hasCol, bindSelect, optionsNote } from '../components/product-options.js?v=202612161310';
+import { busy, toast, flash } from '../core/ui.js?v=202612161310';
 
 /* "18.000" or "18000" → 18000; empty → null */
 const parseRp = v => String(v == null ? '' : v).trim() === '' ? null : Number(String(v).replace(/[^\d]/g, '')) || 0;
@@ -31,7 +31,7 @@ export async function init() {
 }
 export function render() {
   const plats = D.platforms.map(p => p.name), f = todayS() - 29, sold = {};
-  D.orders.filter(o => inRange(o, f, todayS())).forEach(o => sold[o.prodId] = (sold[o.prodId] || 0) + o.qty);
+  D.orders.filter(o => inRange(o, f, todayS())).forEach(o => o.parts.forEach(x => { sold[x.prodId] = (sold[x.prodId] || 0) + x.qty; }));
   $('pTable').innerHTML = `<table><tr><th>Product</th><th class="n">Stock</th><th class="n">Sold 30d</th><th class="n">COGS</th>${plats.map(p => `<th class="n">${esc(p)}</th>`).join('')}<th></th></tr>
     ${D.products.map(p => `<tr class="trlink" data-href="product.html?id=${encodeURIComponent(p.id)}"><td><a href="product.html?id=${encodeURIComponent(p.id)}"><b>${esc(p.name)}</b></a><small>${[p.sku, p.cat, p.type].filter(Boolean).map(esc).join(' · ')}</small></td>
       <td class="n"><span class="pill ${p.stock <= 10 ? 'low' : p.stock <= LOW_STOCK ? '' : 'ok'}">${p.stock}</span></td><td class="n">${sold[p.id] || 0}</td><td class="n">${rp(p.cogs)}</td>

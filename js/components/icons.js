@@ -1,5 +1,5 @@
 /* Line icons used in the navigation, and the WhatsApp glyph. */
-import { waNum, esc } from '../core/format.js?v=202612161256';
+import { waNum, esc } from '../core/format.js?v=202612161310';
 export const ICONS = {
   dashboard: '<path d="M5 20V11M12 20V4M19 20v-6"/>',
   new: '<path d="M12 5v14M5 12h14"/>',

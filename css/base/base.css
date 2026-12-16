@@ -43,3 +43,5 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
   .dcols { grid-template-columns: 1fr; }
   .grid:not(.keep) { grid-template-columns: 1fr; }
 }
+/* "Package" tag on a package line (orders, new order) */
+.pill.pkgpill { background: var(--pink-soft); color: var(--ink); border: 1px solid var(--pink); padding: 0 6px; font-size: 10px; vertical-align: 2px; }

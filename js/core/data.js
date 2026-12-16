@@ -1,8 +1,8 @@
 /* The app's view of the sheet: loaded once per page (getData) and shared by every module as D. */
-import { T, NEED, REPORT_TAB, PKG } from './config.js?v=202612161256';
-import { num, frac, phoneShow } from './format.js?v=202612161256';
-import { toSerial, hmToFrac } from './dates.js?v=202612161256';
-import { readTabs, SHEET_IDS } from './sheets.js?v=202612161256';
+import { T, NEED, REPORT_TAB, PKG } from './config.js?v=202612161310';
+import { num, frac, phoneShow } from './format.js?v=202612161310';
+import { toSerial, hmToFrac } from './dates.js?v=202612161310';
+import { readTabs, SHEET_IDS } from './sheets.js?v=202612161310';
 
 export let D = null;
 
@@ -51,6 +51,20 @@ export async function getData() {
       pam: num(r['Price After Margin']), pao: num(r['Price After Overhead']), items: items.filter(i => String(i.pkgId) === String(r.ID)) }));
     DB[PKG.price].rows.forEach(r => { if (!r.Status || String(r.Status) === 'Active') pkgPrices[r['Package ID'] + '|' + String(r.Platform).trim()] = num(r.Price); });
   }
+  /* what each order line is made of, its COGS and the name it is shown with:
+   * a package line takes qty × each product inside it (contents as they are now in Product Package) */
+  const pkgMap = Object.fromEntries(packages.map(k => [k.id, k]));
+  orders.forEach(o => {
+    const k = o.isPkg ? pkgMap[o.pkgId] : null;
+    o.parts = o.isPkg ? (k ? k.items.map(i => ({ prodId: i.prodId, qty: o.qty * i.qty })) : []) : [{ prodId: o.prodId, qty: o.qty }];
+    const each = o.isPkg ? (k ? k.items.reduce((a, i) => a + i.qty * ((pById[i.prodId] || {}).cogs || 0), 0) : 0) : (pById[o.prodId] || {}).cogs || 0;
+    o.cogs = o.qty * each;
+    /* units = products sold: a package of 2 products × 3 counts 6 (qty itself when the package's contents are unknown) */
+    o.units = o.isPkg && o.parts.length ? o.parts.reduce((a, x) => a + x.qty, 0) : o.qty;
+    o.noCogs = o.isPkg ? !k || !k.items.length || k.items.some(i => !((pById[i.prodId] || {}).cogs > 0)) : !(each > 0);
+    o.key = o.isPkg ? 'k' + o.pkgId : String(o.prodId);
+    o.name = o.isPkg ? (k ? k.name : `Package #${o.pkgId}`) : (pById[o.prodId] || {}).name || `Product #${o.prodId}`;
+  });
   D = { platforms, products, prices, vouchers, customers, orders, pById, cById, settings, report: hasReport ? DB[REPORT_TAB] : null,
     prodCols: DB[T.prod].headers, packages, pkgPrices, hasPkg, pkgById: Object.fromEntries(packages.map(k => [k.id, k])) };
   return D;
@@ -68,6 +82,21 @@ export function allocate(disc, totals) {
   for (let i = 0; rest > 0; i = (i + 1) % order.length, rest--) out[order[i]]++;
   return out;
 }
+export const pkgPriceFor = (kid, plat) => D.pkgPrices[kid + '|' + plat];
+export const pkgName = id => (D.pkgById[id] || {}).name || `Package #${id}`;
+/* "Package: TMJ Bundling Mix #P1" in the product search; product labels end in "#3" */
+export const pkgLabel = k => `Package: ${k.name} #P${k.id}`;
+/* what a search value points to: { pkgId } or { prodId }, or null */
+export function itemRef(v) {
+  const m = String(v || '').match(/#(P?)(\d+)\s*$/);
+  if (!m) return null;
+  if (m[1]) return D.pkgById[m[2]] ? { pkgId: D.pkgById[m[2]].id } : null;
+  return D.pById[m[2]] ? { prodId: D.pById[m[2]].id } : null;
+}
+/* the products a package line takes out of stock: [{ prodId, qty }] for `qty` packages */
+export const pkgParts = (kid, qty) => ((D.pkgById[kid] || {}).items || []).map(i => ({ prodId: i.prodId, qty: qty * i.qty }));
+/* "TMJ Kuning × 1 + TMJ Hitam × 1" */
+export const pkgContents = kid => ((D.pkgById[kid] || {}).items || []).map(i => `${prodName(i.prodId)} × ${i.qty}`).join(' + ');
 export const prodName = id => (D.pById[id] || {}).name || `Product #${id}`;
 export const custName = id => (D.cById[id] || {}).name || (id ? `Customer #${id}` : 'No customer');
 export const custLabel = c => `${c.name} · ${c.phone || 'no phone'} #${c.id}`;
@@ -83,6 +112,6 @@ export function groupOrders(list) {
   return [...g.values()].map(x => Object.assign(x, {
     total: x.lines.reduce((a, o) => a + o.total, 0), disc: x.lines.reduce((a, o) => a + o.disc, 0),
     after: x.lines.reduce((a, o) => a + o.after, 0), cut: x.lines.reduce((a, o) => a + o.cut, 0),
-    qty: x.lines.reduce((a, o) => a + o.qty, 0), maxId: Math.max(...x.lines.map(o => Number(o.id) || 0)),
+    qty: x.lines.reduce((a, o) => a + o.units, 0), maxId: Math.max(...x.lines.map(o => Number(o.id) || 0)),
   })).sort((a, b) => (b.date - a.date) || (b.time - a.time) || (b.maxId - a.maxId));
 }

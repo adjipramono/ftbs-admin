@@ -1,14 +1,14 @@
 /* product.html?id=3: edit category, type, stock and COGS, and set each platform's price with a calculator
  * (fee % from Settings, voucher and fee simulation, target margin, break-even). */
-import { T, FMT } from '../core/config.js?v=202612161256';
-import { $, actions, onResize } from '../core/dom.js?v=202612161256';
-import { esc, rp, num, plural, dec, pct, same, txt } from '../core/format.js?v=202612161256';
-import { todayS, inRange } from '../core/dates.js?v=202612161256';
-import { D, getData, priceFor, voucherBy, discFor } from '../core/data.js?v=202612161256';
-import { readTabs, rowWrite, fmtReq, commit } from '../core/sheets.js?v=202612161256';
-import { busy, toast } from '../core/ui.js?v=202612161256';
-import { kpiTiles } from '../components/kpi-tiles.js?v=202612161256';
-import { META, loadProductOptions, hasCol, bindSelect, optionsNote } from '../components/product-options.js?v=202612161256';
+import { T, FMT } from '../core/config.js?v=202612161310';
+import { $, actions, onResize } from '../core/dom.js?v=202612161310';
+import { esc, rp, num, plural, dec, pct, same, txt } from '../core/format.js?v=202612161310';
+import { todayS, inRange } from '../core/dates.js?v=202612161310';
+import { D, getData, priceFor, voucherBy, discFor } from '../core/data.js?v=202612161310';
+import { readTabs, rowWrite, fmtReq, commit } from '../core/sheets.js?v=202612161310';
+import { busy, toast } from '../core/ui.js?v=202612161310';
+import { kpiTiles } from '../components/kpi-tiles.js?v=202612161310';
+import { META, loadProductOptions, hasCol, bindSelect, optionsNote } from '../components/product-options.js?v=202612161310';
 
 /* PD.calc[i] per platform: price typed, fee % (from Settings; can be changed here as a simulation, never saved), saved list price */
 const PD = { p: null, stock0: 0, cogs0: 0, cogs: 0, calc: [] };
@@ -17,7 +17,10 @@ const parseRp = v => String(v == null ? '' : v).trim() === '' ? null : Number(St
 const cogsDirty = () => PD.p && PD.cogs !== PD.cogs0;
 /* category / type being edited (PD.meta) vs the sheet (PD.meta0) */
 const metaDirty = () => PD.p && META.some(m => hasCol(m.col) && PD.meta[m.key] !== PD.meta0[m.key]);
-const soldLines = (pid, plat, days) => D.orders.filter(o => same(o.prodId, pid) && (!plat || o.platform === plat) && (!days || inRange(o, todayS() - days + 1, todayS())));
+/* units of this product sold inside packages (not split into revenue: a package's price isn't per product) */
+const inPkgs = (pid, days) => D.orders.filter(o => o.isPkg && (!days || inRange(o, todayS() - days + 1, todayS())))
+  .reduce((a, o) => a + o.parts.filter(x => same(x.prodId, pid)).reduce((b, x) => b + x.qty, 0), 0);
+const soldLines = (pid, plat, days) => D.orders.filter(o => !o.isPkg && same(o.prodId, pid) && (!plat || o.platform === plat) && (!days || inRange(o, todayS() - days + 1, todayS())));
 
 export async function init() {
   await loadProductOptions();
@@ -84,7 +87,8 @@ export function render() {
 
   const s30 = soldLines(p.id, null, 30), all = soldLines(p.id), q30 = s30.reduce((a, o) => a + o.qty, 0), qAll = all.reduce((a, o) => a + o.qty, 0);
   const rev = all.reduce((a, o) => a + o.after, 0), gp = all.reduce((a, o) => a + o.after - o.cut, 0) - qAll * p.cogs;
-  const perDay = q30 / 30, cover = perDay ? Math.floor(p.stock / perDay) : null;
+  const k30 = inPkgs(p.id, 30), kAll = inPkgs(p.id);
+  const perDay = (q30 + k30) / 30, cover = perDay ? Math.floor(p.stock / perDay) : null;
   $('prHead').innerHTML = `<div class="info"><div class="nm">${esc(p.name)}</div>
     <small>#${esc(p.id)}${p.sku ? ' · SKU ' + esc(p.sku) : ''}</small>
     ${META.some(m => hasCol(m.col)) ? `<div class="prmeta">${META.filter(m => hasCol(m.col)).map(m => `<div class="field"><label for="pr_${m.key}">${m.col}</label><select id="pr_${m.key}"></select></div>`).join('')}
@@ -101,9 +105,9 @@ export function render() {
   if (META.some(m => hasCol(m.col))) metaHint();
   $('prKpis').innerHTML = kpiTiles([
     ['In stock', p.stock, `<span class="d ${p.stock <= 10 ? 'down' : ''}">${cover == null ? 'no sales in 30 days' : cover > 365 ? 'over a year at the current pace' : '~' + plural(cover, 'day') + ' at the current pace'}</span>`],
-    ['Sold, 30 days', q30, `<span class="d">${rp(s30.reduce((a, o) => a + o.after, 0))} net sales</span>`],
-    ['Sold, all time', qAll, `<span class="d">${rp(rev)} net sales</span>`],
-    ['Gross profit', rp(gp), `<span class="d">all time, after fees and COGS</span>`],
+    ['Sold, 30 days', q30 + k30, `<span class="d">${rp(s30.reduce((a, o) => a + o.after, 0))} net sales${k30 ? ` · ${k30} of them in packages` : ''}</span>`],
+    ['Sold, all time', qAll + kAll, `<span class="d">${rp(rev)} net sales${kAll ? ` · ${kAll} of them in packages` : ''}</span>`],
+    ['Gross profit', rp(gp), `<span class="d">all time, after fees and COGS${kAll ? ', sold alone' : ''}</span>`],
   ]);
 
   $('prStock').value = p.stock; $('prRecv').value = ''; stockHint();

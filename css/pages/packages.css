@@ -31,3 +31,4 @@
 }
 .pksave { color: var(--green); font-weight: 700; }
 .pkmore { color: var(--red); font-weight: 700; }
+.warnline { color: var(--red); margin-top: 10px; }

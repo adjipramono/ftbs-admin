@@ -1,6 +1,6 @@
 /* Bar chart drawn as SVG, plus the same numbers as a table.
  * buckets: [{label, tick (show label), v (amount), n (units)}] */
-import { esc, rp, rpShort } from '../core/format.js?v=202612161256';
+import { esc, rp, rpShort } from '../core/format.js?v=202612161310';
 
 function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); return [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= v); }
 

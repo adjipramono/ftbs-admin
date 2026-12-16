@@ -1,8 +1,8 @@
 /* Site footer: connected sheet (opens it in Google Sheets), sign out, app version. */
-import { VERSION } from '../core/config.js?v=202612161256';
-import { esc } from '../core/format.js?v=202612161256';
-import { sheetUrl, cachedSheetTitle } from '../core/session.js?v=202612161256';
-import { icon } from './icons.js?v=202612161256';
+import { VERSION } from '../core/config.js?v=202612161310';
+import { esc } from '../core/format.js?v=202612161310';
+import { sheetUrl, cachedSheetTitle } from '../core/session.js?v=202612161310';
+import { icon } from './icons.js?v=202612161310';
 
 let titleEl;
 export function mountFooter(page) {
