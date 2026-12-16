@@ -3,7 +3,7 @@
  *   <div data-component="title-bar" data-back="customers.html" data-back-label="Customers" data-actions="refresh"></div>
  * data-title-id gives the title element an id (to change it later). Any children of the element
  * (e.g. a "+ New order" link or a count pill) are kept and placed with the buttons. */
-import { esc } from '../core/format.js?v=202612161310';
+import { esc } from '../core/format.js';
 
 const BUTTONS = {
   refresh: '<button class="btn ghost sm" type="button" data-action="refresh">↻ Refresh</button>',

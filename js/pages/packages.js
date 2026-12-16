@@ -2,14 +2,14 @@
  * A package is a Package row (Name, Target Margin, Status; COGS and prices are the sheet's formulas),
  * its contents in Product Package (Product ID × Qty) and one Package Pricing row per platform.
  * Prices are never typed here: they follow from the contents, the Target Margin and Settings. */
-import { PKG, FMT } from '../core/config.js?v=202612161310';
-import { $, actions } from '../core/dom.js?v=202612161310';
-import { esc, rp, num, pct, txt, plural, same, frac } from '../core/format.js?v=202612161310';
-import { kpiTiles } from '../components/kpi-tiles.js?v=202612161310';
-import { D, getData } from '../core/data.js?v=202612161310';
-import { readTabs, rowWrite, fmtReq, commit, api, readFormula, SHEET_IDS } from '../core/sheets.js?v=202612161310';
-import { busy, toast } from '../core/ui.js?v=202612161310';
-import { pkgCalc, separatePrice, canMake, contentsLabel, OVERHEAD_KEY, MONTHLY_QTY_KEY } from '../core/packages.js?v=202612161310';
+import { PKG, FMT } from '../core/config.js';
+import { $, actions } from '../core/dom.js';
+import { esc, rp, num, pct, txt, plural, same, frac } from '../core/format.js';
+import { kpiTiles } from '../components/kpi-tiles.js';
+import { D, getData } from '../core/data.js';
+import { readTabs, rowWrite, fmtReq, commit, api, readFormula, SHEET_IDS } from '../core/sheets.js';
+import { busy, toast } from '../core/ui.js';
+import { pkgCalc, separatePrice, canMake, contentsLabel, OVERHEAD_KEY, MONTHLY_QTY_KEY } from '../core/packages.js';
 
 /* KS.edit: null, 'new' or a package id; KS.draft: { name, margin (%), status, items: [{ prodId, qty }] } */
 const KS = { edit: null, draft: null, filter: 'all', q: '' };

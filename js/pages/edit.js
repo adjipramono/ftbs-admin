@@ -1,13 +1,13 @@
 /* edit.html?id=12: change or delete one order line (stock follows; a package line moves the products inside it). */
-import { $, actions } from '../core/dom.js?v=202612161310';
-import { esc, rp, num, plural, same, idFrom } from '../core/format.js?v=202612161310';
-import { sISO, fracToHM, isoToSerial, hmToFrac } from '../core/dates.js?v=202612161310';
-import { D, priceFor, pkgPriceFor, cutRate, voucherBy, discFor, prodName, custLabel, prodLabel, pkgLabel, itemRef, pkgParts } from '../core/data.js?v=202612161310';
-import { updateOrderLine, deleteOrderLine } from '../core/orders.js?v=202612161310';
-import { addDelta, stockMsg } from '../core/stock.js?v=202612161310';
-import { busy, toast, flash } from '../core/ui.js?v=202612161310';
-import { platformSeg } from '../components/segmented.js?v=202612161310';
-import { closedFor, keyLabel, rangeLabel } from '../core/periods.js?v=202612161310';
+import { $, actions } from '../core/dom.js';
+import { esc, rp, num, plural, same, idFrom } from '../core/format.js';
+import { sISO, fracToHM, isoToSerial, hmToFrac } from '../core/dates.js';
+import { D, priceFor, pkgPriceFor, cutRate, voucherBy, discFor, prodName, custLabel, prodLabel, pkgLabel, itemRef, pkgParts } from '../core/data.js';
+import { updateOrderLine, deleteOrderLine } from '../core/orders.js';
+import { addDelta, stockMsg } from '../core/stock.js';
+import { busy, toast, flash } from '../core/ui.js';
+import { platformSeg } from '../components/segmented.js';
+import { closedFor, keyLabel, rangeLabel } from '../core/periods.js';
 
 let ED = null;
 const listPrice = (ref, plat) => !ref ? null : ref.pkgId ? pkgPriceFor(ref.pkgId, plat) : priceFor(ref.prodId, plat);

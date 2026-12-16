@@ -5,8 +5,8 @@
  *   Price After Overhead = Price After Margin + (Overhead Cost / Monthly Qty Sold) / items in the package
  *                          (the overhead share is split over the items on purpose)
  *   Price on a platform  = ROUNDUP(Price After Overhead / (1 − "<Platform> Cut"), −3)  */
-import { num } from './format.js?v=202612161310';
-import { D } from './data.js?v=202612161310';
+import { num } from './format.js';
+import { D } from './data.js';
 
 export const OVERHEAD_KEY = 'Overhead Cost', MONTHLY_QTY_KEY = 'Monthly Qty Sold';
 const roundUp1000 = n => Math.ceil(Math.round(n * 100) / 100 / 1000) * 1000;

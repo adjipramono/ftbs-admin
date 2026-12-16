@@ -1,10 +1,10 @@
 /* customers.html: every customer with order count, spend, last order; a row opens the customer page. */
-import { $ } from '../core/dom.js?v=202612161310';
-import { esc, rp, plural, initials } from '../core/format.js?v=202612161310';
-import { fmtD } from '../core/dates.js?v=202612161310';
-import { D, groupOrders } from '../core/data.js?v=202612161310';
-import { onSeg } from '../components/segmented.js?v=202612161310';
-import { waLink } from '../components/icons.js?v=202612161310';
+import { $ } from '../core/dom.js';
+import { esc, rp, plural, initials } from '../core/format.js';
+import { fmtD } from '../core/dates.js';
+import { D, groupOrders } from '../core/data.js';
+import { onSeg } from '../components/segmented.js';
+import { waLink } from '../components/icons.js';
 
 const CS = { q: '', sort: 'recent' };
 

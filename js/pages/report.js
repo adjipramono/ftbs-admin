@@ -2,15 +2,15 @@
  * Top Line, Accounts Receivable per platform, Mid Line, OPEX & Expenses and Production, then Compile to close it.
  * Open months are calculated live from the Order tab (and can be saved as a draft row in the Report tab);
  * closed months show the figures saved when they were closed, and their orders are locked in the app. */
-import { T, FMT, REPORT_TAB } from '../core/config.js?v=202612161310';
-import { $, actions } from '../core/dom.js?v=202612161310';
-import { esc, rp, pct, num, frac, txt, plural } from '../core/format.js?v=202612161310';
-import { todayS, today, nowHM, isoToSerial, hmToFrac, fmtD, inRange, toSerial } from '../core/dates.js?v=202612161310';
-import { D, getData, groupOrders } from '../core/data.js?v=202612161310';
-import { readTabs, rowWrite, fmtReq, commit, api, loadSheetIds, letter, q, SHEET_IDS } from '../core/sheets.js?v=202612161310';
-import { periodDays, periodRange, periodKeyOf, keyLabel, keyId, idKey, rangeLabel, reportRow, START_KEY, END_KEY } from '../core/periods.js?v=202612161310';
-import { busy, toast } from '../core/ui.js?v=202612161310';
-import { kpiTiles } from '../components/kpi-tiles.js?v=202612161310';
+import { T, FMT, REPORT_TAB } from '../core/config.js';
+import { $, actions } from '../core/dom.js';
+import { esc, rp, pct, num, frac, txt, plural } from '../core/format.js';
+import { todayS, today, nowHM, isoToSerial, hmToFrac, fmtD, inRange, toSerial } from '../core/dates.js';
+import { D, getData, groupOrders } from '../core/data.js';
+import { readTabs, rowWrite, fmtReq, commit, api, loadSheetIds, letter, q, SHEET_IDS } from '../core/sheets.js';
+import { periodDays, periodRange, periodKeyOf, keyLabel, keyId, idKey, rangeLabel, reportRow, START_KEY, END_KEY } from '../core/periods.js';
+import { busy, toast } from '../core/ui.js';
+import { kpiTiles } from '../components/kpi-tiles.js';
 
 /* OPEX rules. Amounts and rates live in the Setting tab (rows added with these defaults when missing):
  * min + pct → the higher of the minimum and that % of Gross Profit; amt (× count) → fixed. */

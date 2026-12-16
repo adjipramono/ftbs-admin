@@ -2,14 +2,13 @@
  * lock.js (made by scripts/make-lock.mjs from .env) holds a value encrypted with a key derived from the password.
  * A page opens when the typed password decrypts it. This only keeps the pages away from other admins:
  * anyone who can edit the sheet can still change it there. */
-import { VERSION } from './config.js?v=202612161310';
 
 let loading = null;
 /* lock.js is a plain script defining the global LOCK; load it once */
 export function loadLock() {
   if (!loading) loading = new Promise(res => {
     const s = document.createElement('script');
-    s.src = `lock.js?v=${VERSION}`; s.onload = s.onerror = () => res(lockData());
+    s.src = 'lock.js'; s.onload = s.onerror = () => res(lockData());
     document.head.append(s);
   });
   return loading;

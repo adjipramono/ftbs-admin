@@ -1,16 +1,16 @@
 /* new.html: platform, customer (existing or new), product and package lines, voucher, note → saved as order lines.
  * A package is one line (one Order row) priced from Package Pricing; its products come out of stock. */
-import { $, actions } from '../core/dom.js?v=202612161310';
-import { esc, rp, num, plural, same, waNum, idFrom } from '../core/format.js?v=202612161310';
-import { today, nowHM, isoToSerial, hmToFrac } from '../core/dates.js?v=202612161310';
-import { D, getData, priceFor, pkgPriceFor, cutRate, voucherBy, discFor, allocate, prodName, custLabel, groupOrders, itemRef, pkgParts, pkgContents } from '../core/data.js?v=202612161310';
-import { canMake } from '../core/packages.js?v=202612161310';
-import { saveOrder } from '../core/orders.js?v=202612161310';
-import { stockMsg } from '../core/stock.js?v=202612161310';
-import { busy, toast } from '../core/ui.js?v=202612161310';
-import { platformSeg, segSet } from '../components/segmented.js?v=202612161310';
-import { fillDatalists } from '../components/datalists.js?v=202612161310';
-import { closedFor, keyLabel, rangeLabel } from '../core/periods.js?v=202612161310';
+import { $, actions } from '../core/dom.js';
+import { esc, rp, num, plural, same, waNum, idFrom } from '../core/format.js';
+import { today, nowHM, isoToSerial, hmToFrac } from '../core/dates.js';
+import { D, getData, priceFor, pkgPriceFor, cutRate, voucherBy, discFor, allocate, prodName, custLabel, groupOrders, itemRef, pkgParts, pkgContents } from '../core/data.js';
+import { canMake } from '../core/packages.js';
+import { saveOrder } from '../core/orders.js';
+import { stockMsg } from '../core/stock.js';
+import { busy, toast } from '../core/ui.js';
+import { platformSeg, segSet } from '../components/segmented.js';
+import { fillDatalists } from '../components/datalists.js';
+import { closedFor, keyLabel, rangeLabel } from '../core/periods.js';
 
 const closedMsg = cp => `${keyLabel(cp.key)} (${rangeLabel(cp)}) is closed on the Reports page: orders can't be added to it. Pick a later date.`;
 

@@ -1,8 +1,8 @@
 /* The app's view of the sheet: loaded once per page (getData) and shared by every module as D. */
-import { T, NEED, REPORT_TAB, PKG } from './config.js?v=202612161310';
-import { num, frac, phoneShow } from './format.js?v=202612161310';
-import { toSerial, hmToFrac } from './dates.js?v=202612161310';
-import { readTabs, SHEET_IDS } from './sheets.js?v=202612161310';
+import { T, NEED, REPORT_TAB, PKG } from './config.js';
+import { num, frac, phoneShow } from './format.js';
+import { toSerial, hmToFrac } from './dates.js';
+import { readTabs, SHEET_IDS } from './sheets.js';
 
 export let D = null;
 

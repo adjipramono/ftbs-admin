@@ -1,7 +1,7 @@
 /* Google sign-in (OAuth token client). Loads Google's script itself. */
-import { CLIENT_ID, SCOPE } from './config.js?v=202612161310';
-import { setToken, getToken, clearSession } from './session.js?v=202612161310';
-import { toast, authExpired, authOk } from './ui.js?v=202612161310';
+import { CLIENT_ID, SCOPE } from './config.js';
+import { setToken, getToken, clearSession } from './session.js';
+import { toast, authExpired, authOk } from './ui.js';
 
 let tokenClient = null, afterAuth = null;
 

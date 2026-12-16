@@ -2,10 +2,10 @@
  * with 26 and 25, the period called December 2026 runs from 26 Nov to 25 Dec 2026 (named after the month it ends in).
  * A day past the end of a short month means its last day (31 → 30 Apr, 28/29 Feb).
  * Months closed on the Reports page are Closed rows in the Report tab: their orders can't be changed in the app. */
-import { REPORT_TAB } from './config.js?v=202612161310';
-import { num, same } from './format.js?v=202612161310';
-import { ymd, sDate, fmtD } from './dates.js?v=202612161310';
-import { D } from './data.js?v=202612161310';
+import { REPORT_TAB } from './config.js';
+import { num, same } from './format.js';
+import { ymd, sDate, fmtD } from './dates.js';
+import { D } from './data.js';
 
 export const START_KEY = 'Start Month', END_KEY = 'End Month';
 const dim = (y, m) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate();

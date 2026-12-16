@@ -1,7 +1,7 @@
 /* Google Sheets API: reading tabs (matched by header text), writing rows, number formats. */
-import { T } from './config.js?v=202612161310';
-import { getSid, hasToken, getToken, clearToken } from './session.js?v=202612161310';
-import { needAuth } from './auth.js?v=202612161310';
+import { T } from './config.js';
+import { getSid, hasToken, getToken, clearToken } from './session.js';
+import { needAuth } from './auth.js';
 
 export const letter = n => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
 /* quoted tab name for A1 ranges */

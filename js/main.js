@@ -3,20 +3,20 @@
  * 2. checks sign-in (and the admin password for locked pages);
  * 3. loads the sheet and hands over to the page module in js/pages/ (init, then render).
  * A page module may export init(), render() and refresh(); "↻ Refresh" calls refresh() or reloads and calls render(). */
-import { PAGES, VERSION } from './core/config.js?v=202612161310';
-import { actions } from './core/dom.js?v=202612161310';
-import { initAuth, signIn, signOut } from './core/auth.js?v=202612161310';
-import { getSid, hasToken } from './core/session.js?v=202612161310';
-import { loadSheetIds } from './core/sheets.js?v=202612161310';
-import { getData } from './core/data.js?v=202612161310';
-import { busy, toast } from './core/ui.js?v=202612161310';
-import { loadLock, isUnlocked, lockPages } from './core/page-lock.js?v=202612161310';
-import { mountShell } from './components/shell.js?v=202612161310';
-import { mountHeader } from './components/header.js?v=202612161310';
-import { mountFooter, setSheetTitle } from './components/footer.js?v=202612161310';
-import { mountTitleBar } from './components/title-bar.js?v=202612161310';
-import { fillDatalists } from './components/datalists.js?v=202612161310';
-import { askPassword } from './components/lock-screen.js?v=202612161310';
+import { PAGES } from './core/config.js';
+import { actions } from './core/dom.js';
+import { initAuth, signIn, signOut } from './core/auth.js';
+import { getSid, hasToken } from './core/session.js';
+import { loadSheetIds } from './core/sheets.js';
+import { getData } from './core/data.js';
+import { busy, toast } from './core/ui.js';
+import { loadLock, isUnlocked, lockPages } from './core/page-lock.js';
+import { mountShell } from './components/shell.js';
+import { mountHeader } from './components/header.js';
+import { mountFooter, setSheetTitle } from './components/footer.js';
+import { mountTitleBar } from './components/title-bar.js';
+import { fillDatalists } from './components/datalists.js';
+import { askPassword } from './components/lock-screen.js';
 
 const page = document.body.dataset.page;
 const cfg = PAGES[page] || {};
@@ -30,7 +30,7 @@ initAuth();
 boot().catch(e => { busy(false); toast(e.message || String(e), true); });
 
 async function boot() {
-  const mod = await import(`./pages/${page === 'index' ? 'sign-in' : page}.js?v=${VERSION}`);
+  const mod = await import(`./pages/${page === 'index' ? 'sign-in' : page}.js`);
   if (cfg.auth === false) return mod.init();
 
   if (!getSid() || !hasToken()) {

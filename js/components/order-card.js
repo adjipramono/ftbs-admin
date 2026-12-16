@@ -1,9 +1,9 @@
 /* One order (its lines grouped), used by the Orders list and the customer's transaction log.
  * opt.forCustomer: the customer is known, so show the time since the previous order (opt.gap days) instead of their name */
-import { esc, rp, plural } from '../core/format.js?v=202612161310';
-import { fmtD, fracToHM } from '../core/dates.js?v=202612161310';
-import { D, custName, pkgContents } from '../core/data.js?v=202612161310';
-import { waLink } from './icons.js?v=202612161310';
+import { esc, rp, plural } from '../core/format.js';
+import { fmtD, fracToHM } from '../core/dates.js';
+import { D, custName, pkgContents } from '../core/data.js';
+import { waLink } from './icons.js';
 
 export function orderCard(g, opt) {
   opt = opt || {};

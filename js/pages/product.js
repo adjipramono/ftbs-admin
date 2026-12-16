@@ -1,14 +1,14 @@
 /* product.html?id=3: edit category, type, stock and COGS, and set each platform's price with a calculator
  * (fee % from Settings, voucher and fee simulation, target margin, break-even). */
-import { T, FMT } from '../core/config.js?v=202612161310';
-import { $, actions, onResize } from '../core/dom.js?v=202612161310';
-import { esc, rp, num, plural, dec, pct, same, txt } from '../core/format.js?v=202612161310';
-import { todayS, inRange } from '../core/dates.js?v=202612161310';
-import { D, getData, priceFor, voucherBy, discFor } from '../core/data.js?v=202612161310';
-import { readTabs, rowWrite, fmtReq, commit } from '../core/sheets.js?v=202612161310';
-import { busy, toast } from '../core/ui.js?v=202612161310';
-import { kpiTiles } from '../components/kpi-tiles.js?v=202612161310';
-import { META, loadProductOptions, hasCol, bindSelect, optionsNote } from '../components/product-options.js?v=202612161310';
+import { T, FMT } from '../core/config.js';
+import { $, actions, onResize } from '../core/dom.js';
+import { esc, rp, num, plural, dec, pct, same, txt } from '../core/format.js';
+import { todayS, inRange } from '../core/dates.js';
+import { D, getData, priceFor, voucherBy, discFor } from '../core/data.js';
+import { readTabs, rowWrite, fmtReq, commit } from '../core/sheets.js';
+import { busy, toast } from '../core/ui.js';
+import { kpiTiles } from '../components/kpi-tiles.js';
+import { META, loadProductOptions, hasCol, bindSelect, optionsNote } from '../components/product-options.js';
 
 /* PD.calc[i] per platform: price typed, fee % (from Settings; can be changed here as a simulation, never saved), saved list price */
 const PD = { p: null, stock0: 0, cogs0: 0, cogs: 0, calc: [] };

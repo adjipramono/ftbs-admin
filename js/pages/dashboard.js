@@ -1,14 +1,14 @@
 /* dashboard.html: figures for a period, sales trend, top products / customers, platforms, low stock, latest orders. */
-import { LOW_STOCK } from '../core/config.js?v=202612161310';
-import { $, onResize } from '../core/dom.js?v=202612161310';
-import { esc, rp, plural, initials } from '../core/format.js?v=202612161310';
-import { todayS, fmtD, fracToHM, monthStart, monthEnd, addMonths, inRange } from '../core/dates.js?v=202612161310';
-import { D, groupOrders, custName } from '../core/data.js?v=202612161310';
-import { periodPicker } from '../components/period-picker.js?v=202612161310';
-import { kpiTiles } from '../components/kpi-tiles.js?v=202612161310';
-import { barList } from '../components/bar-list.js?v=202612161310';
-import { trendChart, trendTable } from '../components/trend-chart.js?v=202612161310';
-import { onSeg } from '../components/segmented.js?v=202612161310';
+import { LOW_STOCK } from '../core/config.js';
+import { $, onResize } from '../core/dom.js';
+import { esc, rp, plural, initials } from '../core/format.js';
+import { todayS, fmtD, fracToHM, monthStart, monthEnd, addMonths, inRange } from '../core/dates.js';
+import { D, groupOrders, custName } from '../core/data.js';
+import { periodPicker } from '../components/period-picker.js';
+import { kpiTiles } from '../components/kpi-tiles.js';
+import { barList } from '../components/bar-list.js';
+import { trendChart, trendTable } from '../components/trend-chart.js';
+import { onSeg } from '../components/segmented.js';
 
 let picker, itemBy = 'rev';
 

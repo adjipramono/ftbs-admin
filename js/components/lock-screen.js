@@ -1,8 +1,8 @@
 /* Password card shown in place of a locked page; resolves once the right password is entered. */
-import { $ } from '../core/dom.js?v=202612161310';
-import { esc } from '../core/format.js?v=202612161310';
-import { busy, toast } from '../core/ui.js?v=202612161310';
-import { loadLock, lockReady, tryPassword, rememberUnlock } from '../core/page-lock.js?v=202612161310';
+import { $ } from '../core/dom.js';
+import { esc } from '../core/format.js';
+import { busy, toast } from '../core/ui.js';
+import { loadLock, lockReady, tryPassword, rememberUnlock } from '../core/page-lock.js';
 
 export async function askPassword() {
   await loadLock();

@@ -1,10 +1,10 @@
 /* orders.html: orders in a period, filtered by platform and search. */
-import { $ } from '../core/dom.js?v=202612161310';
-import { esc, rp, plural } from '../core/format.js?v=202612161310';
-import { inRange } from '../core/dates.js?v=202612161310';
-import { D, groupOrders, custName, prodName } from '../core/data.js?v=202612161310';
-import { periodPicker } from '../components/period-picker.js?v=202612161310';
-import { orderCard } from '../components/order-card.js?v=202612161310';
+import { $ } from '../core/dom.js';
+import { esc, rp, plural } from '../core/format.js';
+import { inRange } from '../core/dates.js';
+import { D, groupOrders, custName, prodName } from '../core/data.js';
+import { periodPicker } from '../components/period-picker.js';
+import { orderCard } from '../components/order-card.js';
 
 const OL = { plat: 'all', q: '' };
 let picker, jumped = false;

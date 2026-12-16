@@ -113,8 +113,6 @@ Modules don't load from `file://`. Serve the folder, e.g. `python3 -m http.serve
 (add `http://localhost:8000` in Google Cloud if you need it).
 
 ## Publishing changes
-After changing any file in `css/` or `js/`, or `lock.js`, run `node scripts/bump-version.mjs` before committing.
-It stamps one new version on every asset: `?v=` in each page, on every import in `js/` and `css/`,
-and `VERSION` in `js/core/config.js` (shown in the footer). Browsers then load the new files instead of a cached copy.
-All imports must carry the same version (a module imported with two different URLs would run twice),
-so always use the script rather than editing `?v=` by hand.
+Commit and push; GitHub Pages serves the new files within a minute or two. Files are not versioned, so a browser
+may keep a cached copy for up to about 10 minutes (GitHub Pages' cache time). If a page looks old or broken
+right after a push, reload it with a hard refresh (Ctrl/Cmd + Shift + R).

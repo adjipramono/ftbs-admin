@@ -1,10 +1,10 @@
 /* index.html: paste the sheet link, sign in with Google, go to the page that was asked for. */
-import { DEFAULT_SHEET, PAGES } from '../core/config.js?v=202612161310';
-import { $, actions } from '../core/dom.js?v=202612161310';
-import { getSid, setSid, hasToken } from '../core/session.js?v=202612161310';
-import { signIn } from '../core/auth.js?v=202612161310';
-import { loadSheetIds } from '../core/sheets.js?v=202612161310';
-import { busy, toast } from '../core/ui.js?v=202612161310';
+import { DEFAULT_SHEET, PAGES } from '../core/config.js';
+import { $, actions } from '../core/dom.js';
+import { getSid, setSid, hasToken } from '../core/session.js';
+import { signIn } from '../core/auth.js';
+import { loadSheetIds } from '../core/sheets.js';
+import { busy, toast } from '../core/ui.js';
 
 function parseSheetId(s) {
   const m = String(s || '').match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
