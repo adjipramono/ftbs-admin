@@ -3,7 +3,8 @@ import { T, LOW_STOCK, FMT } from '../core/config.js';
 import { $, actions } from '../core/dom.js';
 import { esc, rp, num, txt } from '../core/format.js';
 import { todayS, inRange } from '../core/dates.js';
-import { D, priceFor } from '../core/data.js';
+import { D, priceFor, heroOf } from '../core/data.js';
+import { imgSrc, imgFallback } from '../core/drive.js';
 import { readTabs, rowWrite, fmtReq, commit, api, rowFormulas, copyFormulaReqs, formulaFill } from '../core/sheets.js';
 import { META, loadProductOptions, hasCol, bindSelect, optionsNote } from '../components/product-options.js';
 import { busy, toast, flash } from '../core/ui.js';
@@ -30,13 +31,16 @@ export async function init() {
   const n = optionsNote(); if (n) $('npHint').textContent += ' ' + n;
   window.addEventListener('beforeunload', e => { if (!$('pNew').classList.contains('hide') && NEW_FIELDS.some(id => $(id).value.trim())) { e.preventDefault(); e.returnValue = ''; } });
 }
+/* the hero image, small (a blank square when the product has none yet and content is set up) */
+const thumb = p => { const h = heroOf(p.id); return h ? `<img class="pthumb" src="${esc(h.fileId ? imgSrc(h.fileId, 96) : h.url)}" data-fid="${esc(h.fileId)}" alt="" loading="lazy">` : D.hasContent ? '<span class="pthumb"></span>' : ''; };
 export function render() {
   const plats = D.platforms.map(p => p.name), f = todayS() - 29, sold = {};
   D.orders.filter(o => inRange(o, f, todayS())).forEach(o => o.parts.forEach(x => { sold[x.prodId] = (sold[x.prodId] || 0) + x.qty; }));
   $('pTable').innerHTML = `<table><tr><th>Product</th><th class="n">Stock</th><th class="n">Sold 30d</th><th class="n">COGS</th>${plats.map(p => `<th class="n">${esc(p)}</th>`).join('')}<th></th></tr>
-    ${D.products.map(p => `<tr class="trlink" data-href="product.html?id=${encodeURIComponent(p.id)}"><td><a href="product.html?id=${encodeURIComponent(p.id)}"><b>${esc(p.name)}</b></a><small>${[p.sku, p.cat, p.type].filter(Boolean).map(esc).join(' · ')}</small></td>
+    ${D.products.map(p => `<tr class="trlink" data-href="product.html?id=${encodeURIComponent(p.id)}"><td><div class="pcell">${thumb(p)}<div><a href="product.html?id=${encodeURIComponent(p.id)}"><b>${esc(p.name)}</b></a><small>${[p.sku, p.cat, p.type].filter(Boolean).map(esc).join(' · ')}</small></div></div></td>
       <td class="n"><span class="pill ${p.stock <= 10 ? 'low' : p.stock <= LOW_STOCK ? '' : 'ok'}">${p.stock}</span></td><td class="n">${sold[p.id] || 0}</td><td class="n">${rp(p.cogs)}</td>
       ${plats.map(pl => { const v = priceFor(p.id, pl); return `<td class="n">${v != null ? rp(v) : '—'}</td>`; }).join('')}<td class="chev" aria-hidden="true">›</td></tr>`).join('')}</table>`;
+  imgFallback($('pTable'));
   $('pNote').innerHTML = `Platform fees: ${D.platforms.map(p => `${esc(p.name)} ${Math.round(p.cut * 1000) / 10}%`).join(' · ')}. Tap a product to change its stock, COGS and prices.`;
 }
 async function addProduct() {

@@ -4,6 +4,8 @@
  * it only works on the website addresses you allowed there (e.g. https://adjipramono.github.io). */
 export const CLIENT_ID = '511436192430-hk277ji2j1r6skkipop55ecg8co00eui.apps.googleusercontent.com';
 export const SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
+/* asked only when someone first adds a product image: Drive "files this app created", never any other Drive file */
+export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 /* the sheet suggested on the sign-in page (the admin can paste another one) */
 export const DEFAULT_SHEET = '1LnK6VHUF5ka1GKlLfDOqO9WUCtnSimMNd-6OtiA2Du4';
 
@@ -32,6 +34,17 @@ export const REPORT_TAB = 'Report';
 export const PKG = { pkg: 'Package', items: 'Product Package', price: 'Package Pricing' };
 /* optional tab of returns: one row per return (refund or replacement) of an order line, or of one product in a package line */
 export const RET_TAB = 'Returned';
+/* optional product content tabs (made by "Set up product content" on a product page):
+ * Product Image: one row per image (Kind Hero / Detail; the file is in the Drive folder named in Setting → Product Image Folder)
+ * Product Spec:  one row per specification (Name: Value) of a product
+ * plus a Good For column on Product (uses, comma separated, picked from Setting → Good For Options) */
+export const CONTENT = { img: 'Product Image', spec: 'Product Spec' };
+export const CONTENT_HEADS = {
+  'Product Image': ['ID', 'Product ID', 'Kind', 'File ID', 'URL', 'Caption', 'Sort', 'Public'],
+  'Product Spec': ['ID', 'Product ID', 'Name', 'Value', 'Sort'],
+};
+export const GOOD_FOR_COL = 'Good For', GOOD_FOR_KEY = 'Good For Options', IMG_FOLDER_KEY = 'Product Image Folder';
+export const IMG_FOLDER_NAME = 'FTBS Product Images';
 
 /* every page: which nav item it highlights, whether it is behind the admin password, and its loading text */
 export const PAGES = {

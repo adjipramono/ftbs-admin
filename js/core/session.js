@@ -1,6 +1,6 @@
 /* The connected sheet and the Google access token (kept for this browser tab). */
-let token = null, tokenExp = 0;
-try { const s = JSON.parse(sessionStorage.getItem('ftbs_token') || 'null'); if (s && s.exp > Date.now()) { token = s.token; tokenExp = s.exp; } } catch (e) {}
+let token = null, tokenExp = 0, tokenScope = '';
+try { const s = JSON.parse(sessionStorage.getItem('ftbs_token') || 'null'); if (s && s.exp > Date.now()) { token = s.token; tokenExp = s.exp; tokenScope = s.scope || ''; } } catch (e) {}
 let sid = localStorage.getItem('ftbs_sheet_id') || '';
 
 export const getSid = () => sid;
@@ -10,11 +10,13 @@ export function setSid(id) {
 }
 export const getToken = () => token;
 export const hasToken = () => !!token && Date.now() < tokenExp;
-export function setToken(t, expiresIn) {
-  token = t; tokenExp = Date.now() + (Number(expiresIn) - 60) * 1000;
-  try { sessionStorage.setItem('ftbs_token', JSON.stringify({ token, exp: tokenExp })); } catch (e) {}
+export function setToken(t, expiresIn, scope) {
+  token = t; tokenExp = Date.now() + (Number(expiresIn) - 60) * 1000; tokenScope = scope || '';
+  try { sessionStorage.setItem('ftbs_token', JSON.stringify({ token, exp: tokenExp, scope: tokenScope })); } catch (e) {}
 }
-export function clearToken() { token = null; tokenExp = 0; }
+/* whether the signed-in token was granted this scope (a token from before Drive was added hasn't) */
+export const hasScope = s => hasToken() && tokenScope.split(' ').includes(s);
+export function clearToken() { token = null; tokenExp = 0; tokenScope = ''; }
 /* forget everything this tab knows (sign out) */
 export function clearSession() {
   clearToken();

@@ -1,5 +1,5 @@
 /* Google sign-in (OAuth token client). Loads Google's script itself. */
-import { CLIENT_ID, SCOPE } from './config.js';
+import { CLIENT_ID, SCOPE, DRIVE_SCOPE } from './config.js';
 import { setToken, getToken, clearSession } from './session.js';
 import { toast, authExpired, authOk } from './ui.js';
 
@@ -15,10 +15,10 @@ export function initAuth() {
   loadGsi();
   if (!window.google || !google.accounts) return setTimeout(initAuth, 200);
   tokenClient = google.accounts.oauth2.initTokenClient({
-    client_id: CLIENT_ID, scope: SCOPE,
+    client_id: CLIENT_ID, scope: SCOPE, include_granted_scopes: true,   /* a renewed token keeps Drive once allowed */
     callback: r => {
       if (r.error) return toast('Sign-in failed: ' + r.error, true);
-      setToken(r.access_token, r.expires_in);
+      setToken(r.access_token, r.expires_in, r.scope);
       authOk();
       const f = afterAuth; afterAuth = null; if (f) f();
     },
@@ -28,6 +28,12 @@ export function signIn(then) {
   if (!tokenClient) return toast('Google sign-in is still loading, try again in a second.', true);
   afterAuth = typeof then === 'function' ? then : null;
   tokenClient.requestAccessToken({ prompt: getToken() ? '' : 'select_account' });
+}
+/* ask for the Drive permission (needs a tap: Google opens a popup); then() runs once it is granted */
+export function askDrive(then) {
+  if (!tokenClient) return toast('Google sign-in is still loading, try again in a second.', true);
+  afterAuth = typeof then === 'function' ? then : null;
+  tokenClient.requestAccessToken({ prompt: 'consent', scope: SCOPE + ' ' + DRIVE_SCOPE, include_granted_scopes: true });
 }
 export function signOut() {
   const t = getToken();

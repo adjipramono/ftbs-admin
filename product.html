@@ -13,6 +13,10 @@
   <div data-component="title-bar" data-back="products.html" data-back-label="Products" data-actions="refresh lock"></div>
   <div id="prBody">
     <div class="card prhead" id="prHead"></div>
+    <div class="seg prview" id="prView" role="tablist"><button type="button" data-v="sales" class="on">Sales &amp; pricing</button><button type="button" data-v="content">Content</button></div>
+    <div id="prContent" class="hide"></div>
+    <input type="file" id="prFile" accept="image/*" class="hide">
+    <div id="prSales">
     <div class="kpis" id="prKpis"></div>
     <div class="dcols">
       <div class="card">
@@ -38,6 +42,7 @@
     </div>
     <div class="title-row" style="margin-top:8px"><div class="title">Price per platform</div></div>
     <div class="pcalcs" id="prCalcs"></div>
+    </div>
   </div>
 </main>
 </body>

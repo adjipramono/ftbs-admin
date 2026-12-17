@@ -1,5 +1,5 @@
 /* The app's view of the sheet: loaded once per page (getData) and shared by every module as D. */
-import { T, NEED, REPORT_TAB, PKG, RET_TAB } from './config.js';
+import { T, NEED, REPORT_TAB, PKG, RET_TAB, CONTENT, GOOD_FOR_COL, GOOD_FOR_KEY } from './config.js';
 import { num, frac, phoneShow } from './format.js';
 import { toSerial, hmToFrac } from './dates.js';
 import { readTabs, SHEET_IDS } from './sheets.js';
@@ -9,7 +9,8 @@ export let D = null;
 export async function getData() {
   /* the Report tab (closed months) is read too when it exists */
   const hasReport = REPORT_TAB in SHEET_IDS, hasPkg = Object.values(PKG).every(n => n in SHEET_IDS), hasRet = RET_TAB in SHEET_IDS;
-  const DB = await readTabs(Object.values(T).concat(hasReport ? [REPORT_TAB] : [], hasPkg ? Object.values(PKG) : [], hasRet ? [RET_TAB] : []));
+  const hasContent = Object.values(CONTENT).every(n => n in SHEET_IDS);
+  const DB = await readTabs(Object.values(T).concat(hasReport ? [REPORT_TAB] : [], hasPkg ? Object.values(PKG) : [], hasRet ? [RET_TAB] : [], hasContent ? Object.values(CONTENT) : []));
   const miss = [];
   Object.keys(NEED).forEach(t => NEED[t].forEach(h => { if (!DB[t].has(h)) miss.push(`${t} → ${h}`); }));
   if (miss.length) throw new Error('Missing columns (check the header text): ' + miss.join(', '));
@@ -20,7 +21,8 @@ export async function getData() {
   const products = DB[T.prod].rows.map(p => ({ id: p.ID, sku: String(p.SKU || ''), cat: String(p.Category || '').trim(), name: String(p.Name),
     cogs: num(p.COGS), stock: num(p.Stock), type: String(p.Type || '').trim(),
     /* Target Margin drives the Product Pricing formula; null when the column isn't there */
-    margin: p['Target Margin'] === undefined ? null : frac(p['Target Margin']) }));
+    margin: p['Target Margin'] === undefined ? null : frac(p['Target Margin']),
+    goodFor: p[GOOD_FOR_COL] === undefined ? null : splitList(p[GOOD_FOR_COL]) }));
   const prices = {};
   DB[T.price].rows.forEach(r => { if (!r.Status || String(r.Status) === 'Active') prices[r['Product ID'] + '|' + String(r.Platform).trim()] = num(r.Price); });
   const vouchers = DB[T.voucher].rows.map(v => {
@@ -85,10 +87,24 @@ export async function getData() {
     const ref = o.returns.filter(r => r.resolution === 'Refund'), whole = ref.filter(r => r.whole).reduce((a, r) => a + r.qty, 0);
     o.retStatus = ref.length ? (whole >= o.qty ? 'Refunded' : 'Partly refunded') : o.returns.length ? 'Replaced' : '';
   });
-  D = { platforms, products, prices, vouchers, customers, orders, pById, cById, settings, report: hasReport ? DB[REPORT_TAB] : null,
+  /* product content: images (hero first, then details by Sort) and specifications, by product ID */
+  const byProd = (rows, map) => { const o = {}; rows.forEach(r => (o[r['Product ID']] = o[r['Product ID']] || []).push(map(r))); return o; };
+  const sortOf = x => x.sort === '' ? 1e9 : num(x.sort);
+  const images = hasContent ? byProd(DB[CONTENT.img].rows, r => ({ row: r._row, id: r.ID, prodId: r['Product ID'], hero: /^hero$/i.test(String(r.Kind).trim()),
+    fileId: String(r['File ID'] || ''), url: String(r.URL || ''), caption: String(r.Caption || ''), sort: r.Sort, public: !/^no$/i.test(String(r.Public || '').trim()) })) : {};
+  Object.values(images).forEach(l => l.sort((a, b) => (b.hero - a.hero) || (sortOf(a) - sortOf(b)) || (a.row - b.row)));
+  const specs = hasContent ? byProd(DB[CONTENT.spec].rows, r => ({ row: r._row, id: r.ID, prodId: r['Product ID'], name: String(r.Name || '').trim(), value: String(r.Value == null ? '' : r.Value), sort: r.Sort })) : {};
+  Object.values(specs).forEach(l => l.sort((a, b) => (sortOf(a) - sortOf(b)) || (a.row - b.row)));
+  /* the uses to pick from: Setting → Good For Options, plus any a product already has */
+  const goodForOptions = [...new Set(splitList(settings[GOOD_FOR_KEY]).concat(products.flatMap(p => p.goodFor || [])))];
+  D = { images, specs, hasContent, goodForOptions, contentTabs: hasContent ? { img: DB[CONTENT.img], spec: DB[CONTENT.spec] } : null,
+    platforms, products, prices, vouchers, customers, orders, pById, cById, settings, report: hasReport ? DB[REPORT_TAB] : null,
     prodCols: DB[T.prod].headers, returns, hasRet, retTab: hasRet ? DB[RET_TAB] : null, packages, pkgPrices, hasPkg, pkgById: Object.fromEntries(packages.map(k => [k.id, k])) };
   return D;
 }
+/* "Daily journaling, Gifting" → ['Daily journaling', 'Gifting'] */
+export const splitList = v => [...new Set(String(v == null ? '' : v).split(/[,\n]/).map(x => x.trim()).filter(Boolean))];
+export const heroOf = pid => ((D.images[pid] || [])[0] || {}).hero ? D.images[pid][0] : null;
 export const priceFor = (pid, plat) => D.prices[pid + '|' + plat];
 export const cutRate = plat => { const p = D.platforms.find(x => x.name === plat); return p ? p.cut : 0; };
 export const voucherBy = code => D.vouchers.find(v => v.code.toUpperCase() === String(code || '').trim().toUpperCase());

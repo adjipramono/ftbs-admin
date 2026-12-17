@@ -9,6 +9,9 @@ import { todayS, inRange } from '../core/dates.js';
 import { D, getData, priceFor, voucherBy, discFor } from '../core/data.js';
 import { readTabs, rowWrite, fmtReq, commit } from '../core/sheets.js';
 import { prodCalc } from '../core/packages.js';
+import { initContent, renderContent, contentDirty } from './product-content.js';
+import { onSeg, segSet } from '../components/segmented.js';
+import { imgSrc, imgFallback } from '../core/drive.js';
 import { busy, toast } from '../core/ui.js';
 import { kpiTiles } from '../components/kpi-tiles.js';
 import { META, loadProductOptions, hasCol, bindSelect, optionsNote } from '../components/product-options.js';
@@ -62,9 +65,15 @@ export async function init() {
     'tm-undo': () => { PD.tm = PD.tm0; $('prTm').value = pctIn(PD.tm0); tmHint(); PD.calc.forEach((c, i) => calcOut(i)); },
     'meta-undo': () => { PD.meta = Object.assign({}, PD.meta0); META.forEach(m => { if (hasCol(m.col)) $('pr_' + m.key).value = PD.meta[m.key]; }); metaHint(); }, 'cogs-undo': () => { PD.cogs = PD.cogs0; $('prCogs').value = PD.cogs0.toLocaleString('id-ID'); cogsHint(); PD.calc.forEach((c, i) => calcOut(i)); },
     'price-reset-cut': el => resetCut(+el.dataset.i),
+    'show-content': () => $('prView').querySelector('[data-v="content"]').click(),
   });
   onResize(() => PD.p && PD.calc.forEach((c, i) => calcOut(i)));
-  window.addEventListener('beforeunload', e => { if (PD.p && (tmDirty() || cogsDirty() || metaDirty() || num($('prStock').value) !== PD.stock0)) { e.preventDefault(); e.returnValue = ''; } });
+  /* Sales & pricing / Content: #content in the address opens Content */
+  const view = v => { $('prSales').classList.toggle('hide', v !== 'sales'); $('prContent').classList.toggle('hide', v !== 'content'); history.replaceState(null, '', v === 'content' ? '#content' : location.pathname + location.search); };
+  onSeg($('prView'), view);
+  if (location.hash === '#content') { segSet($('prView'), 'content'); view('content'); }
+  initContent(render);
+  window.addEventListener('beforeunload', e => { if (PD.p && (contentDirty() || tmDirty() || cogsDirty() || metaDirty() || num($('prStock').value) !== PD.stock0)) { e.preventDefault(); e.returnValue = ''; } });
 }
 export async function refresh() {
   busy(true, 'Reloading from the sheet…');
@@ -105,13 +114,14 @@ export function render() {
   const rev = all.reduce((a, o) => a + o.after, 0), gp = all.reduce((a, o) => a + o.after - o.cut, 0) - qAll * p.cogs;
   const k30 = inPkgs(p.id, 30), kAll = inPkgs(p.id);
   const perDay = (q30 + k30) / 30, cover = perDay ? Math.floor(p.stock / perDay) : null;
-  $('prHead').innerHTML = `<div class="info"><div class="nm">${esc(p.name)}</div>
-    <small>#${esc(p.id)}${p.sku ? ' · SKU ' + esc(p.sku) : ''}</small>
+  const hero = (D.images[p.id] || []).find(i => i.hero);
+  $('prHead').innerHTML = `<div class="info"><div class="prtitle">${hero ? `<a class="prthumb" href="#content" data-action="show-content" aria-label="Open content"><img src="${esc(hero.fileId ? imgSrc(hero.fileId, 240) : hero.url)}" data-fid="${esc(hero.fileId)}" alt=""></a>` : ''}
+    <div><div class="nm">${esc(p.name)}</div><small>#${esc(p.id)}${p.sku ? ' · SKU ' + esc(p.sku) : ''}</small></div></div>
     ${META.some(m => hasCol(m.col)) ? `<div class="prmeta">${META.filter(m => hasCol(m.col)).map(m => `<div class="field"><label for="pr_${m.key}">${m.col}</label><select id="pr_${m.key}"></select></div>`).join('')}
       <button class="btn ghost sm" id="btnMetaUndo" type="button" data-action="meta-undo">Undo</button>
       <button class="btn accent sm" id="btnMeta" type="button" data-action="meta-save">Save</button></div>
       <small id="prMetaHint"></small>` : ''}</div>
-    <div class="cogs"><label for="prCogs">COGS per unit (Rp)</label>
+    <div class="prnums"><div class="cogs"><label for="prCogs">COGS per unit (Rp)</label>
       <div class="cogsedit"><input id="prCogs" type="text" inputmode="numeric" autocomplete="off" value="${PD.cogs.toLocaleString('id-ID')}">
         <button class="btn ghost sm" id="btnCogsUndo" type="button" data-action="cogs-undo">Undo</button>
         <button class="btn accent sm" id="btnCogs" type="button" data-action="cogs-save">Save</button></div>
@@ -120,8 +130,10 @@ export function render() {
       <div class="cogsedit"><input id="prTm" type="number" inputmode="decimal" min="0" max="99" step="any" autocomplete="off" value="${pctIn(PD.tm)}">
         <button class="btn ghost sm" id="btnTmUndo" type="button" data-action="tm-undo">Undo</button>
         <button class="btn accent sm" id="btnTm" type="button" data-action="tm-save">Save</button></div>
-      <small id="prTmHint"></small></div>` : ''}`;
+      <small id="prTmHint"></small></div>` : ''}</div>`;
   cogsHint(); if (hasTm()) tmHint();
+  imgFallback($('prHead'));
+  renderContent(p.id);
   META.forEach(m => { if (hasCol(m.col)) bindSelect($('pr_' + m.key), m.col, PD.meta[m.key], v => { PD.meta[m.key] = v; metaHint(); }); });
   if (META.some(m => hasCol(m.col))) metaHint();
   $('prKpis').innerHTML = kpiTiles([
