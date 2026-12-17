@@ -1,13 +1,15 @@
-/* product.html?id=3: edit category, type, stock, COGS and Target Margin, and see what each platform's price gives
- * (fee % from Settings, voucher and fee simulation, break-even). Prices are never written here: they come from
- * the Product Pricing formula (COGS, Target Margin, overhead and the platform's cut), so a COGS or margin being
- * typed is previewed with the same formula until it is saved and the sheet recalculates. */
+/* product.html?id=3: edit category, type, stock, COGS and Target Margin, and each platform's price
+ * (fee % from Settings, voucher and fee simulation, break-even).
+ * A platform's price is by default the Product Pricing formula (COGS, Target Margin, overhead and the platform's cut):
+ * a COGS or margin being typed is previewed with the same formula until it is saved and the sheet recalculates.
+ * A price typed and saved on one platform is an override: a plain number in that Price cell, which the margin no longer
+ * moves; "Use formula" copies the formula back into the cell. */
 import { T, FMT } from '../core/config.js';
 import { $, actions, onResize } from '../core/dom.js';
 import { esc, rp, num, plural, dec, pct, same, txt, frac } from '../core/format.js';
 import { todayS, inRange } from '../core/dates.js';
 import { D, getData, priceFor, voucherBy, discFor } from '../core/data.js';
-import { readTabs, rowWrite, fmtReq, commit } from '../core/sheets.js';
+import { readTabs, rowWrite, fmtReq, commit, colFormulas, copyFormulaReqs } from '../core/sheets.js';
 import { prodCalc } from '../core/packages.js';
 import { initContent, renderContent, contentDirty } from './product-content.js';
 import { onSeg, segSet } from '../components/segmented.js';
@@ -17,7 +19,9 @@ import { kpiTiles } from '../components/kpi-tiles.js';
 import { META, loadProductOptions, hasCol, bindSelect, optionsNote } from '../components/product-options.js';
 
 /* PD.calc[i] per platform: fee % (from Settings; can be changed here as a simulation, never saved), the sheet's price */
-const PD = { p: null, stock0: 0, cogs0: 0, cogs: 0, tm0: null, tm: null, calc: [] };
+const PD = { p: null, stock0: 0, cogs0: 0, cogs: 0, tm0: null, tm: null, calc: [], info: null };
+/* PD.info for PD.p, read from the sheet: { plat: { row, isF } } (the row the app prices from, and whether its Price is a
+ * formula) plus src: a row whose Price is a formula, to copy from. null until loaded. */
 const TM_FMT = { type: 'PERCENT', pattern: '0.##%' };
 /* "18.000" or "18000" → 18000; empty → null */
 const parseRp = v => String(v == null ? '' : v).trim() === '' ? null : Number(String(v).replace(/[^\d]/g, '')) || 0;
@@ -27,9 +31,14 @@ const tmDirty = () => hasTm() && PD.tm != null && Math.abs(PD.tm - PD.tm0) > 1e-
 /* "30" or "30,5" (percent) → 0.3 / 0.305; empty → null */
 const parsePct = v => String(v == null ? '' : v).trim() === '' ? null : num(String(v).replace(',', '.')) / 100;
 const pctIn = f => Math.round(f * 10000) / 100;
-/* the price a platform card works with: the sheet's, or the formula's while COGS / margin aren't saved yet */
 const preview = () => cogsDirty() || tmDirty();
-const curPrice = c => preview() ? prodCalc(PD.cogs, PD.tm != null ? PD.tm : 0).prices[c.plat] || 0 : c.list || 0;
+const infoOf = c => PD.info ? PD.info[c.plat] || { row: null, isF: false } : null;
+/* what the formula gives on this platform, with the COGS / margin as typed */
+const formulaPrice = c => prodCalc(PD.cogs, PD.tm != null ? PD.tm : 0).prices[c.plat] || 0;
+const typing = c => c.price != null && c.price !== c.list;
+/* the price a platform card works with: one being typed, the formula's while COGS / margin aren't saved (formula
+ * platforms only; an override stays), else the sheet's */
+const curPrice = c => { if (c.price != null) return c.price; const f = infoOf(c); return preview() && f && f.isF ? formulaPrice(c) : c.list || 0; };
 /* category / type being edited (PD.meta) vs the sheet (PD.meta0) */
 const metaDirty = () => PD.p && META.some(m => hasCol(m.col) && PD.meta[m.key] !== PD.meta0[m.key]);
 /* units of this product sold inside packages (not split into revenue: a package's price isn't per product) */
@@ -55,6 +64,7 @@ export async function init() {
   $('prVoucher').addEventListener('change', () => PD.calc.forEach((c, i) => calcOut(i)));
   $('prCalcs').addEventListener('input', e => {
     const i = Number(e.target.dataset.i), c = PD.calc[i], k = e.target.dataset.k; if (!c) return;
+    if (k === 'price') c.price = e.target.value.trim() === '' ? null : Math.round(num(e.target.value));
     if (k === 'cut') c.cut = Math.max(0, num(String(e.target.value).replace(',', '.'))) / 100;
     calcOut(i);
   });
@@ -65,6 +75,8 @@ export async function init() {
     'tm-undo': () => { PD.tm = PD.tm0; $('prTm').value = pctIn(PD.tm0); tmHint(); PD.calc.forEach((c, i) => calcOut(i)); },
     'meta-undo': () => { PD.meta = Object.assign({}, PD.meta0); META.forEach(m => { if (hasCol(m.col)) $('pr_' + m.key).value = PD.meta[m.key]; }); metaHint(); }, 'cogs-undo': () => { PD.cogs = PD.cogs0; $('prCogs').value = PD.cogs0.toLocaleString('id-ID'); cogsHint(); PD.calc.forEach((c, i) => calcOut(i)); },
     'price-reset-cut': el => resetCut(+el.dataset.i),
+    'price-undo': el => { const i = +el.dataset.i; PD.calc[i].price = null; $('pcPrice' + i).value = ''; calcOut(i); },
+    'price-save': el => savePrice(+el.dataset.i), 'price-formula': el => useFormula(+el.dataset.i),
     'show-content': () => $('prView').querySelector('[data-v="content"]').click(),
   });
   onResize(() => PD.p && PD.calc.forEach((c, i) => calcOut(i)));
@@ -98,6 +110,7 @@ export function render() {
   const id = new URLSearchParams(location.search).get('id'), p = D.products.find(x => same(x.id, id));
   if (!p) { $('prBody').innerHTML = `<div class="card empty">Product #${esc(id)} is not in the sheet.</div>`; return; }
   const sameP = PD.p && same(PD.p.id, p.id), keep = sameP ? PD.calc : [];
+  if (!sameP) PD.info = null;
   const keepCogs = sameP && cogsDirty() ? PD.cogs : null;     /* a COGS being typed survives other saves */
   const keepMeta = sameP && metaDirty() ? PD.meta : null;
   const keepTm = sameP && tmDirty() ? PD.tm : null;
@@ -107,7 +120,8 @@ export function render() {
   document.title = `${p.name} · FTBS Order Admin`;
   PD.calc = D.platforms.map(pl => {
     const old = keep.find(c => c.plat === pl.name), list = priceFor(p.id, pl.name);
-    return { plat: pl.name, cut0: pl.cut, cut: old ? old.cut : pl.cut, list: list != null ? list : null };
+    return { plat: pl.name, cut0: pl.cut, cut: old ? old.cut : pl.cut, list: list != null ? list : null,
+      price: old && old.price != null && old.price !== (list != null ? list : null) ? old.price : null };
   });
 
   const s30 = soldLines(p.id, null, 30), all = soldLines(p.id), q30 = s30.reduce((a, o) => a + o.qty, 0), qAll = all.reduce((a, o) => a + o.qty, 0);
@@ -156,14 +170,39 @@ export function render() {
       <div class="pch"><b>${esc(c.plat)}</b><span class="pill" id="pcCutPill${i}"></span>
         <span class="pclist" id="pcList${i}"></span></div>
       <div class="pcin">
+        <div class="field"><label for="pcPrice${i}">Price (Rp)</label><input id="pcPrice${i}" data-i="${i}" data-k="price" type="number" inputmode="numeric" min="0" step="500"></div>
         <div class="field"><label for="pcCut${i}">Fee % <a href="#" class="reset hide" id="pcReset${i}" data-action="price-reset-cut" data-i="${i}">reset</a></label>
           <input id="pcCut${i}" data-i="${i}" data-k="cut" type="number" inputmode="decimal" min="0" step="any" value="${Math.round(c.cut * 10000) / 100}"></div>
       </div>
       <div class="totals" id="pcOut${i}"></div>
       <div class="hint">${qa ? `Sold ${q} in the last 30 days, ${qa} in total · average ${rp(avg)} per unit after discounts` : `Not sold on ${esc(c.plat)} yet`}</div>
+      <div class="vbtns"><button class="btn ghost sm hide" type="button" id="pcFormula${i}" data-action="price-formula" data-i="${i}">Use formula</button>
+        <button class="btn ghost sm" type="button" id="pcUndo${i}" data-action="price-undo" data-i="${i}">Undo</button>
+        <button class="btn accent sm" type="button" id="pcSave${i}" data-action="price-save" data-i="${i}">Save ${esc(c.plat)} price</button></div>
     </div>`;
   }).join('') : '<div class="card empty">No platforms. Add a “… Cut” row in Settings first.</div>';
   PD.calc.forEach((c, i) => calcOut(i));
+  loadInfo(p.id);
+}
+/* which platforms are on the formula and which are overridden (one read of Product Pricing, values and formulas) */
+let infoReq = 0;
+async function loadInfo(pid) {
+  const n = ++infoReq;
+  try {
+    const t = (await readTabs([T.price]))[T.price], f = t.has('Price') ? await colFormulas(t, 'Price') : {};
+    if (n !== infoReq || !PD.p || !same(PD.p.id, pid)) return;
+    PD.info = priceInfo(t, f, pid);
+    PD.calc.forEach((c, i) => calcOut(i));
+  } catch (e) { if (!e.auth) console.warn('price formulas', e); }
+}
+/* the row the app reads for product + platform (the last Active or status-less one, as in data.js) */
+const priceRow = (t, pid, plat) => { const rows = t.rows.filter(x => same(x['Product ID'], pid) && String(x.Platform).trim() === plat && (!x.Status || String(x.Status) === 'Active')); return rows[rows.length - 1]; };
+function priceInfo(t, f, pid) {
+  const info = {}, rows = Object.keys(f).map(Number);
+  D.platforms.forEach(pl => { const x = priceRow(t, pid, pl.name); info[pl.name] = { row: x ? x._row : null, isF: !!(x && f[x._row]) }; });
+  /* a row with the formula, to copy into a row that has none (the formula is the same on every row) */
+  info.src = rows.length ? rows[0] : 0;
+  return info;
 }
 /* refresh one platform card and the comparison table */
 function calcOut(i) {
@@ -172,10 +211,18 @@ function calcOut(i) {
   $('pcCutPill' + i).textContent = `Fee ${pct(c.cut0)} in Settings`;
   $('pcReset' + i).classList.toggle('hide', !simCut);
   $('pc' + i).classList.toggle('sim', simCut);
-  $('pcList' + i).innerHTML = pv && price !== c.list
-    ? `<span class="pcprice changed">${price ? rp(price) : '—'}</span><small>after saving · now ${c.list != null ? rp(c.list) : 'no price'}</small>`
-    : c.list != null ? `<span class="pcprice">${rp(c.list)}</span><small>${pv ? 'unchanged after saving' : 'from the sheet'}</small>` : '<span class="pill low">No price yet</span>';
-  $('pc' + i).classList.toggle('pv', pv && price !== c.list);
+  const inf = infoOf(c), fp = formulaPrice(c), ty = typing(c);
+  const status = !inf ? '' : !inf.row ? 'no price yet' : inf.isF ? 'formula' : `override · formula gives ${fp ? rp(fp) : '—'}`;
+  $('pcList' + i).innerHTML = ty ? `<span class="pcprice changed">${price ? rp(price) : '—'}</span><small>typed, not saved · now ${c.list != null ? rp(c.list) : 'no price'}</small>`
+    : pv && price !== c.list ? `<span class="pcprice changed">${price ? rp(price) : '—'}</span><small>formula, after saving · now ${c.list != null ? rp(c.list) : 'no price'}</small>`
+    : c.list != null ? `<span class="pcprice">${rp(c.list)}</span><small>${pv && inf && !inf.isF ? 'override, unchanged by the margin' : status}</small>`
+    : `<span class="pill low">No price yet</span>${inf && fp ? `<small>formula gives ${rp(fp)}</small>` : ''}`;
+  $('pc' + i).classList.toggle('pv', ty || (pv && price !== c.list));
+  $('pc' + i).classList.toggle('ovr', !!(inf && inf.row && !inf.isF));
+  if (document.activeElement !== $('pcPrice' + i)) $('pcPrice' + i).value = price || '';
+  $('pcPrice' + i).classList.toggle('changed', ty);
+  $('pcSave' + i).disabled = !(ty && c.price > 0); $('pcUndo' + i).classList.toggle('hide', !ty);
+  $('pcFormula' + i).classList.toggle('hide', !(inf && !inf.isF && PD.info.src));
   $('pcOut' + i).innerHTML = price ? `
     ${r.disc ? `<div class="r disc"><span>Voucher ${esc(v.code)}</span><span>−${rp(r.disc)}</span></div><div class="r"><span>Customer pays</span><span>${rp(r.paid)}</span></div>` : ''}
     <div class="r fee"><span>${esc(c.plat)} fee (${pct(c.cut)}${simCut ? ', simulated' : ''})</span><span>−${rp(r.fee)}</span></div>
@@ -189,8 +236,55 @@ function calcOut(i) {
 }
 function renderCompare() {
   $('prCompare').innerHTML = PD.calc.length ? `<table><tr><th>Platform</th><th class="n">Price</th><th class="n">You receive</th><th class="n">Profit</th><th class="n">Margin</th></tr>
-    ${PD.calc.map(c => { const price = curPrice(c), r = calc(c, price); return `<tr><td>${esc(c.plat)}${preview() && price !== c.list ? '<small class="edited">after saving</small>' : ''}</td><td class="n">${price ? rp(price) : '—'}</td>
+    ${PD.calc.map(c => { const price = curPrice(c), r = calc(c, price); return `<tr><td>${esc(c.plat)}${typing(c) ? '<small class="edited">typed, not saved</small>' : preview() && price !== c.list ? '<small class="edited">after saving</small>' : infoOf(c) && infoOf(c).row && !infoOf(c).isF ? '<small class="edited">override</small>' : ''}</td><td class="n">${price ? rp(price) : '—'}</td>
       <td class="n">${price ? rp(r.recv) : '—'}</td><td class="n${r.profit < 0 ? ' neg' : ''}">${price ? rp(r.profit) : '—'}</td><td class="n">${price ? pct(r.margin) : '—'}</td></tr>`; }).join('')}</table>` : '';
+}
+async function savePrice(i) {
+  const c = PD.calc[i], p = PD.p, price = Math.round(c.price);
+  if (!(price > 0)) return toast('Enter a price above 0.', true);
+  const r = calc(c, price);
+  if (r.profit < 0 && !confirm(`At ${rp(price)} you lose ${rp(-r.profit)} per unit on ${c.plat}. Save anyway?`)) return;
+  busy(true, `Saving ${c.plat} price…`);
+  try {
+    const t = (await readTabs([T.price]))[T.price], x = priceRow(t, p.id, c.plat);
+    if ((x ? num(x.Price) : null) !== c.list) { await getData(); render(); throw new Error(`The ${c.plat} price was changed in the sheet meanwhile. The current price is shown now; check it and save again.`); }
+    let row = x && x._row, writes;
+    if (x) writes = [rowWrite(t, row, { 'Price': price })];
+    else {
+      row = t.free(1)[0];
+      const obj = { 'Product ID': p.id, 'Platform': txt(c.plat), 'Price': price, 'Status': txt('Active') };
+      if (t.has('ID')) obj.ID = t.nextId();
+      writes = [rowWrite(t, row, obj)];
+    }
+    await commit(writes, [fmtReq(t, row, 'Price', FMT.rp)]);
+    c.price = null; await getData(); render();
+    toast(`${c.plat} price set to ${rp(price)}. It is an override now: the target margin no longer changes it (“Use formula” goes back).`);
+  } catch (e) { if (!e.auth) toast(e.message, true); }
+  finally { busy(false); }
+}
+/* put the Product Pricing formula back into this platform's Price cell (or add the row, with the formula) */
+async function useFormula(i) {
+  const c = PD.calc[i], p = PD.p, fp = formulaPrice(c);
+  if (c.list != null && !confirm(`Replace the ${c.plat} price ${rp(c.list)} with the formula${fp ? ` (${cogsDirty() || tmDirty() ? 'about ' : ''}${rp(fp)})` : ''}? From then on the target margin sets it.`)) return;
+  busy(true, `Using the formula for ${c.plat}…`);
+  try {
+    const t = (await readTabs([T.price]))[T.price], f = await colFormulas(t, 'Price'), x = priceRow(t, p.id, c.plat);
+    if ((x ? num(x.Price) : null) !== c.list) { await getData(); render(); throw new Error(`The ${c.plat} price was changed in the sheet meanwhile. The current price is shown now; try again.`); }
+    const src = Object.keys(f).map(Number).find(r => !x || r !== x._row);
+    if (!src) throw new Error('No Product Pricing row has a Price formula to copy. Type the formula in the sheet once, then use this.');
+    const writes = [];
+    let row = x && x._row;
+    if (!x) {
+      row = t.free(1)[0];
+      const obj = { 'Product ID': p.id, 'Platform': txt(c.plat), 'Status': txt('Active') };
+      if (t.has('ID')) obj.ID = t.nextId();
+      writes.push(rowWrite(t, row, obj));
+    }
+    await commit(writes, copyFormulaReqs(t, src, [row], ['Price']).concat([fmtReq(t, row, 'Price', FMT.rp)]));
+    c.price = null; await getData(); render();
+    toast(`${c.plat} price follows the formula again: ${rp(priceFor(p.id, c.plat) || 0)}.`);
+  } catch (e) { if (!e.auth) toast(e.message, true); }
+  finally { busy(false); }
 }
 function resetCut(i) { const c = PD.calc[i]; c.cut = c.cut0; $('pcCut' + i).value = Math.round(c.cut * 10000) / 100; calcOut(i); }
 function tmHint() {
@@ -213,7 +307,8 @@ async function saveTm() {
     await commit([rowWrite(t, x._row, { 'Target Margin': v })], [fmtReq(t, x._row, 'Target Margin', TM_FMT)]);
     PD.tm0 = v; PD.tm = v;
     await getData(); render();
-    toast(`Target margin saved: ${pct(v)}. Prices are recalculated by the sheet.`);
+    const ovr = PD.info ? PD.calc.filter(c => { const f = PD.info[c.plat]; return f && f.row && !f.isF; }).map(c => c.plat) : [];
+    toast(`Target margin saved: ${pct(v)}. Prices are recalculated by the sheet${ovr.length ? `; ${ovr.join(', ')} ${ovr.length > 1 ? 'keep their override prices' : 'keeps its override price'}` : ''}.`);
   } catch (e) { if (!e.auth) toast(e.message, true); }
   finally { busy(false); }
 }

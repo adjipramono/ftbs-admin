@@ -79,3 +79,5 @@ img.broken { object-fit: contain; opacity: .35; }
 .usenew { display: flex; gap: 6px; }
 .usenew input { flex: 1; min-width: 0; min-height: 40px; }
 @media (max-width: 640px) { .specrow { grid-template-columns: minmax(0, 1fr) auto auto; } .specrow input[data-k="value"] { grid-column: 1 / -1; grid-row: 2; } }
+.pcin input[data-k="price"] { font-size: 20px; font-weight: 700; }
+.pcalc.ovr .pclist small { color: var(--accent-dark); font-weight: 600; }

@@ -122,6 +122,14 @@ export async function readFormula(tab, header, row) {
   const v = ((r.values || [])[0] || [])[0];
   return typeof v === 'string' && v.startsWith('=') ? v : '';
 }
+/* the formulas of one column: { row: '=…' } for the rows that have one (one request) */
+export async function colFormulas(tab, header) {
+  const last = Math.max(2, ...tab.rows.map(r => r._row));
+  const r = await api(`/values/${encodeURIComponent(`${q(tab.name)}!${tab.L(header)}2:${tab.L(header)}${last}`)}?valueRenderOption=FORMULA`);
+  const out = {};
+  (r.values || []).forEach((v, i) => { const f = v && v[0]; if (typeof f === 'string' && f.startsWith('=')) out[i + 2] = f; });
+  return out;
+}
 /* the formula cells of one row: { header: '=…' } (one request). A column filled by one spilling formula
  * (=ARRAYFORMULA(…) or ={…} at its top) is left out: copying it into another row would break the spill. */
 export async function rowFormulas(tab, row) {
