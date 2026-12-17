@@ -41,6 +41,14 @@ export function init() {
   const sib = D.orders.filter(x => x !== o && x.date === o.date && Math.round(x.time * 1440) === Math.round(o.time * 1440) && x.platform === o.platform && same(x.custId, o.custId));
   $('eSiblings').innerHTML = sib.length ? `This order has ${plural(sib.length, 'other line')}: ${sib.map(x => `<a href="edit.html?id=${encodeURIComponent(x.id)}"><b>#${esc(x.id)}</b> ${esc(x.name)}</a>`).join(', ')}. Changes here apply to line #${esc(o.id)} only.` : '';
   $('eSiblings').classList.toggle('hide', !sib.length);
+  /* a line with returns keeps its item and can't be deleted until its returns are */
+  if (o.returns && o.returns.length) {
+    const n = document.createElement('div'); n.className = 'hint card';
+    n.innerHTML = `This line has ${plural(o.returns.length, 'return')} (${o.returns.map(r => `${r.resolution.toLowerCase()} ${r.qty}`).join(', ')}, <a href="returns.html?q=${encodeURIComponent('order #' + o.id)}">see returns</a>). Its product or package can't be changed and it can't be deleted while they exist.`;
+    $('eForm').before(n);
+    $('prodInput').disabled = true;
+    document.querySelectorAll('[data-action="edit-delete"]').forEach(b => { b.disabled = true; b.title = 'Delete its returns first'; });
+  }
   recalc();
   /* a line in a closed month is shown read-only */
   const cp = closedFor(o.date);

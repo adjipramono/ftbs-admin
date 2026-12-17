@@ -16,9 +16,15 @@
 .pch > b { font: 400 25px/1.1 var(--display); }
 .pclist { margin-left: auto; font-size: 13px; color: var(--muted); }
 .pclist b { color: var(--ink); }
+.pclist { text-align: right; }
+.pclist .pcprice { display: block; font: 400 22px/1.1 var(--display); color: var(--ink); }
+.pclist .pcprice.changed { color: var(--accent); }
+.pclist small { display: block; font-size: 12px; }
+.pcalc.pv { box-shadow: inset 3px 0 0 var(--accent); }
+.prhead .cogs + .cogs { margin-left: 8px; }
+@media (max-width: 640px) { .prhead .cogs + .cogs { margin-left: 0; } }
 .pcin { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pcin .field:first-child { grid-column: 1 / -1; }
-.pcin input[data-k="price"] { font-size: 20px; font-weight: 700; }
 .pcin .field { margin-bottom: 0; }
 .pcin label { white-space: nowrap; }
 .pcin .reset { font: 700 11px var(--body); color: var(--red); text-decoration: underline; margin-left: 4px; }

@@ -1,15 +1,19 @@
 /* Writing orders to the Order tab (one row per product line), with the matching stock changes. */
-import { T, FMT, PKG } from './config.js';
+import { T, FMT, PKG, RET_TAB } from './config.js';
 import { txt, same, num } from './format.js';
 import { toSerial } from './dates.js';
-import { readTabs, rowWrite, fmtReq, commit, api, SHEET_IDS } from './sheets.js';
+import { readTabs, rowWrite, fmtReq, commit, api, formulaFill, SHEET_IDS } from './sheets.js';
+import { returnable } from './returns.js';
 import { voucherBy, discFor, allocate, cutRate } from './data.js';
 import { stockPlan, addDelta } from './stock.js';
 import { toast } from './ui.js';
 import { assertOpen, REPORT_TAB } from './periods.js';
 
 /* the tabs to re-read before a write, plus the Report tab (closed months) and Product Package (package contents) when they exist */
-const withReport = names => names.concat(REPORT_TAB in SHEET_IDS ? [REPORT_TAB] : [], PKG.items in SHEET_IDS ? [PKG.items] : []);
+const withReport = names => names.concat(REPORT_TAB in SHEET_IDS ? [REPORT_TAB] : [], PKG.items in SHEET_IDS ? [PKG.items] : [], RET_TAB in SHEET_IDS ? [RET_TAB] : []);
+/* returns recorded on an order line, from the fresh Returned tab: [{ prodId ('' = whole), qty, resolution }] */
+const retsOf = (d, id, isPkg) => !d[RET_TAB] ? [] : d[RET_TAB].rows.filter(r => same(r['Order ID'], id)).map(r => ({
+  prodId: !isPkg || r['Product ID'] === '' ? '' : r['Product ID'], qty: num(r.Qty), resolution: /replace/i.test(String(r.Resolution)) ? 'Replacement' : 'Refund' }));
 const ITEM_COLS = ['Item Type', 'Package ID'];
 /* a package line is written with Item Type "Package" and Package ID; the Order tab must have both columns */
 function needPkgCols(o, lines) {
@@ -73,7 +77,9 @@ export async function saveOrder(p) {
     fmts.push(...orderFmts(o, r));
   });
   const st = stockPlan(d[T.prod], p.lines.reduce((m, l) => lineDeltas(m, d, l, -1), {}));
-  await commit(writes.concat(st.writes), fmts);
+  /* per-row formulas the app doesn't write (e.g. Status) follow the new rows, also below the end of the Table */
+  const fill = await formulaFill(o, rows, Object.assign({ 'ID': 1 }, orderRowObj(o, rows[0], { })));
+  await commit(writes.concat(st.writes), fmts.concat(fill));
   return { ids, custId, stock: st };
 }
 /* re-read the row and make sure it still holds this order line before changing it */
@@ -89,6 +95,13 @@ export async function updateOrderLine(id, row, p) {
   const { o, r, x, d, prod, report } = await freshRow(id, row);
   assertOpen([toSerial(x.Date), p.date], report);
   needPkgCols(o, [p]);
+  /* a line with returns keeps its item, and can't go below what was refunded */
+  const was = sheetLine(x), rets = retsOf(d, id, !!was.pkgId);
+  if (rets.length) {
+    if (!!was.pkgId !== !!p.pkgId || !same(was.pkgId || was.prodId, p.pkgId || p.prodId)) throw new Error(`Order line #${id} has returns recorded, so its product or package can't be changed. Delete the returns first, or record a return and a new order instead.`);
+    const min = was.qty - returnable({ isPkg: !!was.pkgId, pkgId: was.pkgId, prodId: was.prodId, qty: was.qty }, '', rets);
+    if (p.qty < min) throw new Error(`Order line #${id} has ${min} refunded, so its qty can't go below ${min}.`);
+  }
   const deltas = lineDeltas(lineDeltas({}, d, sheetLine(x), 1), d, p, -1);
   const st = stockPlan(prod, deltas);
   await commit([rowWrite(o, r, orderRowObj(o, r, p))].concat(st.writes), orderFmts(o, r));
@@ -98,6 +111,7 @@ export async function updateOrderLine(id, row, p) {
 export async function deleteOrderLine(id, row) {
   const { r, x, d, prod, report } = await freshRow(id, row);
   assertOpen([toSerial(x.Date)], report);
+  if (retsOf(d, id, false).length) throw new Error(`Order line #${id} has returns recorded. Delete them on the Returns page first, so stock and the report stay right.`);
   const st = stockPlan(prod, lineDeltas({}, d, sheetLine(x), 1));
   await api(':batchUpdate', { requests: st.cells.concat([{ deleteDimension: { range: { sheetId: SHEET_IDS[T.order], dimension: 'ROWS', startIndex: r - 1, endIndex: r } } }]) });
   return st;

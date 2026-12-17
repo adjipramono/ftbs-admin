@@ -23,7 +23,7 @@ main.wide { max-width: 1080px; }
 
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .grid .field { margin-bottom: 0; }
-.dcols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.dcols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }   /* minmax(0,…): a wide table scrolls instead of widening the page */
 .dcols .card { margin-bottom: 12px; }
 
 .empty { color: var(--muted); padding: 14px 0; text-align: center; font-size: 15px; }
@@ -40,7 +40,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 
 @media (max-width: 640px) {
   .title { font-size: 32px; }
-  .dcols { grid-template-columns: 1fr; }
+  .dcols { grid-template-columns: minmax(0, 1fr); }
   .grid:not(.keep) { grid-template-columns: 1fr; }
 }
 /* "Package" tag on a package line (orders, new order) */

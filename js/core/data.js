@@ -18,7 +18,9 @@ export async function getData() {
   const platforms = DB[T.set].rows.filter(r => / cut$/i.test(String(r.Config).trim()))
     .map(r => ({ name: String(r.Config).trim().replace(/ cut$/i, ''), cut: frac(r.Value) }));
   const products = DB[T.prod].rows.map(p => ({ id: p.ID, sku: String(p.SKU || ''), cat: String(p.Category || '').trim(), name: String(p.Name),
-    cogs: num(p.COGS), stock: num(p.Stock), type: String(p.Type || '').trim() }));
+    cogs: num(p.COGS), stock: num(p.Stock), type: String(p.Type || '').trim(),
+    /* Target Margin drives the Product Pricing formula; null when the column isn't there */
+    margin: p['Target Margin'] === undefined ? null : frac(p['Target Margin']) }));
   const prices = {};
   DB[T.price].rows.forEach(r => { if (!r.Status || String(r.Status) === 'Active') prices[r['Product ID'] + '|' + String(r.Platform).trim()] = num(r.Price); });
   const vouchers = DB[T.voucher].rows.map(v => {

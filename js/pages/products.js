@@ -4,13 +4,13 @@ import { $, actions } from '../core/dom.js';
 import { esc, rp, num, txt } from '../core/format.js';
 import { todayS, inRange } from '../core/dates.js';
 import { D, priceFor } from '../core/data.js';
-import { readTabs, rowWrite, fmtReq, commit, readFormula, api, SHEET_IDS } from '../core/sheets.js';
+import { readTabs, rowWrite, fmtReq, commit, api, rowFormulas, copyFormulaReqs, formulaFill } from '../core/sheets.js';
 import { META, loadProductOptions, hasCol, bindSelect, optionsNote } from '../components/product-options.js';
 import { busy, toast, flash } from '../core/ui.js';
 
 /* "18.000" or "18000" → 18000; empty → null */
 const parseRp = v => String(v == null ? '' : v).trim() === '' ? null : Number(String(v).replace(/[^\d]/g, '')) || 0;
-const NEW_FIELDS = ['npName', 'npCogs'];
+const NEW_FIELDS = ['npName', 'npCogs', 'npMargin'];
 const SEL = { Category: 'npCat', Type: 'npType' };
 
 export async function init() {
@@ -26,6 +26,7 @@ export async function init() {
     const on = hasCol(m.col); document.querySelector(`#pNew [data-col="${m.col}"]`).classList.toggle('hide', !on);
     if (on) bindSelect($(SEL[m.col]), m.col, '');
   });
+  document.querySelector('#pNew [data-col="Target Margin"]').classList.toggle('hide', !D.prodCols.includes('Target Margin'));
   const n = optionsNote(); if (n) $('npHint').textContent += ' ' + n;
   window.addEventListener('beforeunload', e => { if (!$('pNew').classList.contains('hide') && NEW_FIELDS.some(id => $(id).value.trim())) { e.preventDefault(); e.returnValue = ''; } });
 }
@@ -45,10 +46,12 @@ async function addProduct() {
   if (cogs == null) return toast('Enter the COGS per unit (what one unit costs you).', true);
   if (cogs === 0 && !confirm('COGS is Rp0. Profit will count the whole price, and the monthly report will not close while a product sold has no COGS. Add anyway?')) return;
   if (stock < 0) return toast('Starting stock can’t be below 0.', true);
+  const hasTM = D.prodCols.includes('Target Margin'), tm = $('npMargin').value.trim();
+  if (hasTM && (tm === '' || !(num(tm) >= 0 && num(tm) < 100))) return toast('Enter the target margin, a percentage from 0 to 99 (e.g. 30). The sheet works out the prices from it.', true);
   $('btnNewProd').disabled = true; busy(true, 'Adding product…');
   try {
     /* re-read the tab: no duplicate name, next free row and ID */
-    const t = (await readTabs([T.prod]))[T.prod];
+    const d = await readTabs([T.prod, T.price]), t = d[T.prod], pt = d[T.price];
     const low = s => String(s || '').trim().toLowerCase();
     const dupName = t.rows.find(r => low(r.Name) === low(name));
     if (dupName) throw new Error(`“${dupName.Name}” is already product #${dupName.ID}.`);
@@ -56,18 +59,27 @@ async function addProduct() {
     const obj = { 'ID': id, 'Name': txt(name), 'COGS': cogs, 'Stock': stock };
     if (t.has('Category') && cat) obj.Category = txt(cat);
     if (t.has('Type') && type) obj.Type = txt(type);
-    /* SKU is the sheet's formula: written per row → copy it from the last product's row; one ARRAYFORMULA → nothing to do */
-    const last = t.rows.reduce((m, x) => Math.max(m, x._row), 0);
-    const perRow = t.has('SKU') && last ? await readFormula(t, 'SKU', last) : '';
-    await commit([rowWrite(t, r, obj)], [fmtReq(t, r, 'COGS', FMT.rp)]);
-    if (perRow) {
-      const c = t.col('SKU'), sid = SHEET_IDS[T.prod];
-      await api(':batchUpdate', { requests: [{ copyPaste: { pasteType: 'PASTE_FORMULA',
-        source: { sheetId: sid, startRowIndex: last - 1, endRowIndex: last, startColumnIndex: c, endColumnIndex: c + 1 },
-        destination: { sheetId: sid, startRowIndex: r - 1, endRowIndex: r, startColumnIndex: c, endColumnIndex: c + 1 } } }] });
+    if (hasTM && t.has('Target Margin')) obj['Target Margin'] = num(tm) / 100;
+    /* formula columns (SKU, Price After Margin, Price After Overhead, …) copied from the last product's row;
+     * a column filled by one ARRAYFORMULA is left alone */
+    const writes = [rowWrite(t, r, obj)], fmts = [fmtReq(t, r, 'COGS', FMT.rp), fmtReq(t, r, 'Target Margin', { type: 'PERCENT', pattern: '0.##%' })];
+    const reqs = await formulaFill(t, [r], obj);
+    /* prices: when Product Pricing works them out with a formula, the new product gets one row per platform with it */
+    const lastP = pt.rows.reduce((m, x) => Math.max(m, x._row), 0), pf = lastP ? await rowFormulas(pt, lastP) : {};
+    let priced = false;
+    if (pf.Price && D.platforms.length) {
+      const pr = pt.free(D.platforms.length);
+      D.platforms.forEach((p, i) => {
+        const o = { 'Product ID': id, 'Platform': txt(p.name) }; if (pt.has('ID')) o.ID = pt.nextId(); if (pt.has('Status')) o.Status = txt('Active');
+        writes.push(rowWrite(pt, pr[i], o)); fmts.push(fmtReq(pt, pr[i], 'Price', FMT.rp));
+      });
+      reqs.push(...copyFormulaReqs(pt, lastP, pr, Object.keys(pf).filter(h => !['ID', 'Product ID', 'Platform', 'Status'].includes(h))));
+      priced = true;
     }
+    await commit(writes, fmts);
+    if (reqs.length) await api(':batchUpdate', { requests: reqs });
     NEW_FIELDS.forEach(i => { $(i).value = ''; });
-    flash(`Added ${name} (#${id}). Set its price for each platform below.`);
+    flash(`Added ${name} (#${id}).${priced ? ` Its prices on ${D.platforms.map(p => p.name).join(', ')} come from the Product Pricing formula.` : ' Set its price for each platform below.'}`);
     location.href = 'product.html?id=' + encodeURIComponent(id);
   } catch (e) { busy(false); $('btnNewProd').disabled = false; if (!e.auth) toast(e.message, true); }
 }

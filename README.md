@@ -12,8 +12,8 @@ so admins never have to open the sheet itself.
 | `edit.html` | Edit or delete one order line (`?id=12`) |
 | `customers.html` | Customer list with order count, spend, last order, WhatsApp button; tap a customer to open their page |
 | `customer.html` | One customer (`?id=12`): spend, orders, average order, profit, monthly chart, favourite products, platforms, vouchers, and their full transaction log |
-| `products.html` | Stock, COGS and the price per platform; tap a product to open it; **+ Add product** (name, category, type, COGS, starting stock; the SKU comes from the sheet's formula), then set its prices on the product page |
-| `product.html` | One product (`?id=3`): edit category, type, stock and COGS per unit, and set each platform's price with a calculator (fee from Settings, voucher and fee simulation, target margin, break-even) |
+| `products.html` | Stock, COGS and the price per platform; tap a product to open it; **+ Add product** (name, category, type, COGS, starting stock, target margin); SKU, Price After Margin / Overhead and its Product Pricing rows (one per platform) get the sheet's formulas |
+| `product.html` | One product (`?id=3`): edit category, type, stock, COGS per unit and Target Margin; each platform's price as the sheet's formula gives it, with what you receive and the profit (fee from Settings, voucher and fee simulation, break-even) |
 | `settings.html` | View and edit every row of the **Setting** tab (Value column), add new settings |
 | `report.html` | Monthly report (Admin, password): Top Line, what to withdraw from each platform, Mid Line, OPEX & expenses, Production (typed in), Net Profit; **Compile & close** saves the month to the **Report** tab and locks its orders |
 | `packages.html` | Packages (Admin, password): each package's contents, COGS, prices per platform compared with buying the products separately, how many the stock can make and how many were sold; add, edit (name, target margin, status, products × qty), activate/deactivate, delete (only if never sold) |
@@ -52,8 +52,11 @@ Sheet **Share → General access: Restricted**, add each admin as **Editor**.
   Editing a line puts the old Qty back and takes the new Qty out (also when the product is changed);
   deleting a line puts its Qty back. Orders saved before this feature did not change stock.
   Stock can also be set by hand on the product page.
-- Product prices saved on the product page update the Active row for that product + platform in **Product Pricing**,
-  or add one if there is none. A fee % typed on the product page is only a simulation; real fees are changed in Settings.
+- **Product prices are never written by the app**: they come from the Product Pricing formula
+  (COGS ÷ (1 − Target Margin) + Overhead Cost ÷ Monthly Qty Sold, ÷ (1 − platform cut), rounded up to Rp1,000).
+  On the product page you change COGS or Target Margin; while one is typed and not saved, each platform shows the price
+  the formula will give, and after saving the sheet recalculates it. A fee % typed there is only a simulation; real fees
+  are changed in Settings.
 - **Monthly periods** come from **Start Month** and **End Month** in Setting (days of the month). With 26 and 25,
   "December 2026" is 26 Nov – 25 Dec 2026 (a period is named after the month it ends in).
 - **Monthly report**: OPEX amounts and rates are the `OPEX …` rows in Setting (added with the default amounts the first
@@ -65,8 +68,11 @@ Sheet **Share → General access: Restricted**, add each admin as **Editor**.
   (edits made directly in the sheet are not blocked). To reopen a month, change its Status in the Report tab to Open.
 - **Category and Type** are dropdowns. If the Product tab's columns have a dropdown (Data → Data validation, a list or a range),
   the app offers exactly those options; otherwise it offers the values already used plus “+ New …”.
-- **SKU** is never typed in the app. If the SKU column has a formula in each row, a new product's row gets the formula
-  copied from the row above; if one ARRAYFORMULA fills the column, the app leaves the cell alone.
+- **Formulas follow new rows.** Columns the app doesn't write (Order Status; Product SKU, Price After Margin, Price After Overhead;
+  Product Pricing / Package Pricing Price; Package COGS…) get the formula of the last filled row copied into each new row, so they
+  keep working below the end of a Sheets Table. A column filled by one ARRAYFORMULA at its top is left alone.
+- **Order lines with returns**: their product/package can't be changed, their qty can't go below what was refunded, and they can't
+  be deleted until their returns are deleted on the Returns page.
 - **Packages** live in three tabs: **Package** (ID, Name, Target Margin, Status; COGS, Price After Margin and
   Price After Overhead are formulas), **Product Package** (Package ID, Product ID, Qty) and **Package Pricing**
   (Package ID, Platform, Price formula, Status). The app writes only the typed columns. A new package's formula
@@ -94,6 +100,10 @@ Sheet **Share → General access: Restricted**, add each admin as **Editor**.
   Accounts receivable: each platform's payout = sales − cut − refunds + fees refunded − return shipping.
   Mid Line: **COGS from returns**: a restocked refund takes its COGS back off, a written-off replacement adds the unit sent
   (refunds written off and restocked replacements change nothing). OPEX & expenses: **Return shipping** (what you paid).
+- **Returns on the dashboard and customer page** follow the same rules: net sales / spend are after refunds (each refund in
+  the period it is dated), Received adds the fees refunded and takes return shipping off, and gross profit matches the
+  report's (COGS from returns included). Top products, platforms and customers are after refunds too. Order cards and the
+  customer's transaction log still show what each order sold for, with its return status.
   The Report tab gets the columns Returns, Refunds, Cut Refunded, Returns COGS and Return Shipping (COGS saved is the total).
 - Columns are matched by **header name**. You can move columns, but don't rename the headers.
 - Delete removes the row from the Order tab. Use the sheet's version history to recover it.

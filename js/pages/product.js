@@ -1,20 +1,32 @@
-/* product.html?id=3: edit category, type, stock and COGS, and set each platform's price with a calculator
- * (fee % from Settings, voucher and fee simulation, target margin, break-even). */
+/* product.html?id=3: edit category, type, stock, COGS and Target Margin, and see what each platform's price gives
+ * (fee % from Settings, voucher and fee simulation, break-even). Prices are never written here: they come from
+ * the Product Pricing formula (COGS, Target Margin, overhead and the platform's cut), so a COGS or margin being
+ * typed is previewed with the same formula until it is saved and the sheet recalculates. */
 import { T, FMT } from '../core/config.js';
 import { $, actions, onResize } from '../core/dom.js';
-import { esc, rp, num, plural, dec, pct, same, txt } from '../core/format.js';
+import { esc, rp, num, plural, dec, pct, same, txt, frac } from '../core/format.js';
 import { todayS, inRange } from '../core/dates.js';
 import { D, getData, priceFor, voucherBy, discFor } from '../core/data.js';
 import { readTabs, rowWrite, fmtReq, commit } from '../core/sheets.js';
+import { prodCalc } from '../core/packages.js';
 import { busy, toast } from '../core/ui.js';
 import { kpiTiles } from '../components/kpi-tiles.js';
 import { META, loadProductOptions, hasCol, bindSelect, optionsNote } from '../components/product-options.js';
 
-/* PD.calc[i] per platform: price typed, fee % (from Settings; can be changed here as a simulation, never saved), saved list price */
-const PD = { p: null, stock0: 0, cogs0: 0, cogs: 0, calc: [] };
+/* PD.calc[i] per platform: fee % (from Settings; can be changed here as a simulation, never saved), the sheet's price */
+const PD = { p: null, stock0: 0, cogs0: 0, cogs: 0, tm0: null, tm: null, calc: [] };
+const TM_FMT = { type: 'PERCENT', pattern: '0.##%' };
 /* "18.000" or "18000" → 18000; empty → null */
 const parseRp = v => String(v == null ? '' : v).trim() === '' ? null : Number(String(v).replace(/[^\d]/g, '')) || 0;
 const cogsDirty = () => PD.p && PD.cogs !== PD.cogs0;
+const hasTm = () => PD.p && PD.p.margin != null;
+const tmDirty = () => hasTm() && PD.tm != null && Math.abs(PD.tm - PD.tm0) > 1e-9;
+/* "30" or "30,5" (percent) → 0.3 / 0.305; empty → null */
+const parsePct = v => String(v == null ? '' : v).trim() === '' ? null : num(String(v).replace(',', '.')) / 100;
+const pctIn = f => Math.round(f * 10000) / 100;
+/* the price a platform card works with: the sheet's, or the formula's while COGS / margin aren't saved yet */
+const preview = () => cogsDirty() || tmDirty();
+const curPrice = c => preview() ? prodCalc(PD.cogs, PD.tm != null ? PD.tm : 0).prices[c.plat] || 0 : c.list || 0;
 /* category / type being edited (PD.meta) vs the sheet (PD.meta0) */
 const metaDirty = () => PD.p && META.some(m => hasCol(m.col) && PD.meta[m.key] !== PD.meta0[m.key]);
 /* units of this product sold inside packages (not split into revenue: a package's price isn't per product) */
@@ -31,24 +43,28 @@ export async function init() {
     const v = parseRp(e.target.value); PD.cogs = v == null ? PD.cogs0 : v;
     cogsHint(); PD.calc.forEach((c, i) => calcOut(i));
   });
+  $('prHead').addEventListener('input', e => {
+    if (e.target.id !== 'prTm') return;
+    const v = parsePct(e.target.value); PD.tm = v == null ? PD.tm0 : v;
+    tmHint(); PD.calc.forEach((c, i) => calcOut(i));
+  });
   $('prHead').addEventListener('focusout', e => { if (e.target.id === 'prCogs' && e.target.value.trim() !== '') e.target.value = PD.cogs.toLocaleString('id-ID'); });
   $('prVoucher').addEventListener('change', () => PD.calc.forEach((c, i) => calcOut(i)));
   $('prCalcs').addEventListener('input', e => {
     const i = Number(e.target.dataset.i), c = PD.calc[i], k = e.target.dataset.k; if (!c) return;
-    if (k === 'price') c.price = Math.round(num(e.target.value));
     if (k === 'cut') c.cut = Math.max(0, num(String(e.target.value).replace(',', '.'))) / 100;
-    if (k === 'margin') { const pr = priceForMargin(c, num(String(e.target.value).replace(',', '.')) / 100); if (pr) { c.price = pr; $('pcPrice' + i).value = pr; } }
     calcOut(i);
   });
   actions({
     'stock-step': el => { $('prStock').value = Math.round(num($('prStock').value)) + Number(el.dataset.k); stockHint(); },
     'stock-received': addReceived, 'stock-save': saveStock,
-    'cogs-save': saveCogs, 'meta-save': saveMeta,
+    'cogs-save': saveCogs, 'meta-save': saveMeta, 'tm-save': saveTm,
+    'tm-undo': () => { PD.tm = PD.tm0; $('prTm').value = pctIn(PD.tm0); tmHint(); PD.calc.forEach((c, i) => calcOut(i)); },
     'meta-undo': () => { PD.meta = Object.assign({}, PD.meta0); META.forEach(m => { if (hasCol(m.col)) $('pr_' + m.key).value = PD.meta[m.key]; }); metaHint(); }, 'cogs-undo': () => { PD.cogs = PD.cogs0; $('prCogs').value = PD.cogs0.toLocaleString('id-ID'); cogsHint(); PD.calc.forEach((c, i) => calcOut(i)); },
-    'price-reset-cut': el => resetCut(+el.dataset.i), 'price-undo': el => undoPrice(+el.dataset.i), 'price-save': el => savePrice(+el.dataset.i),
+    'price-reset-cut': el => resetCut(+el.dataset.i),
   });
   onResize(() => PD.p && PD.calc.forEach((c, i) => calcOut(i)));
-  window.addEventListener('beforeunload', e => { if (PD.p && (dirty().length || cogsDirty() || metaDirty() || num($('prStock').value) !== PD.stock0)) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', e => { if (PD.p && (tmDirty() || cogsDirty() || metaDirty() || num($('prStock').value) !== PD.stock0)) { e.preventDefault(); e.returnValue = ''; } });
 }
 export async function refresh() {
   busy(true, 'Reloading from the sheet…');
@@ -68,7 +84,6 @@ function priceForMargin(c, m) {
   return Math.ceil(price / 500) * 500;
 }
 const breakEven = c => priceForMargin(c, 0);
-const dirty = () => PD.calc.filter(c => c.price > 0 && c.price !== c.list);
 
 export function render() {
   const id = new URLSearchParams(location.search).get('id'), p = D.products.find(x => same(x.id, id));
@@ -76,13 +91,14 @@ export function render() {
   const sameP = PD.p && same(PD.p.id, p.id), keep = sameP ? PD.calc : [];
   const keepCogs = sameP && cogsDirty() ? PD.cogs : null;     /* a COGS being typed survives other saves */
   const keepMeta = sameP && metaDirty() ? PD.meta : null;
+  const keepTm = sameP && tmDirty() ? PD.tm : null;
   PD.meta0 = { cat: p.cat, type: p.type }; PD.meta = keepMeta || Object.assign({}, PD.meta0);
   PD.p = p; PD.stock0 = p.stock; PD.cogs0 = p.cogs; PD.cogs = keepCogs != null ? keepCogs : p.cogs;
+  PD.tm0 = p.margin; PD.tm = keepTm != null ? keepTm : p.margin;
   document.title = `${p.name} · FTBS Order Admin`;
   PD.calc = D.platforms.map(pl => {
     const old = keep.find(c => c.plat === pl.name), list = priceFor(p.id, pl.name);
-    return { plat: pl.name, cut0: pl.cut, cut: old ? old.cut : pl.cut, list: list != null ? list : null,
-      price: old && old.price !== old.list ? old.price : (list != null ? list : 0) };
+    return { plat: pl.name, cut0: pl.cut, cut: old ? old.cut : pl.cut, list: list != null ? list : null };
   });
 
   const s30 = soldLines(p.id, null, 30), all = soldLines(p.id), q30 = s30.reduce((a, o) => a + o.qty, 0), qAll = all.reduce((a, o) => a + o.qty, 0);
@@ -99,8 +115,13 @@ export function render() {
       <div class="cogsedit"><input id="prCogs" type="text" inputmode="numeric" autocomplete="off" value="${PD.cogs.toLocaleString('id-ID')}">
         <button class="btn ghost sm" id="btnCogsUndo" type="button" data-action="cogs-undo">Undo</button>
         <button class="btn accent sm" id="btnCogs" type="button" data-action="cogs-save">Save</button></div>
-      <small id="prCogsHint"></small></div>`;
-  cogsHint();
+      <small id="prCogsHint"></small></div>
+    ${hasTm() ? `<div class="cogs"><label for="prTm">Target margin %</label>
+      <div class="cogsedit"><input id="prTm" type="number" inputmode="decimal" min="0" max="99" step="any" autocomplete="off" value="${pctIn(PD.tm)}">
+        <button class="btn ghost sm" id="btnTmUndo" type="button" data-action="tm-undo">Undo</button>
+        <button class="btn accent sm" id="btnTm" type="button" data-action="tm-save">Save</button></div>
+      <small id="prTmHint"></small></div>` : ''}`;
+  cogsHint(); if (hasTm()) tmHint();
   META.forEach(m => { if (hasCol(m.col)) bindSelect($('pr_' + m.key), m.col, PD.meta[m.key], v => { PD.meta[m.key] = v; metaHint(); }); });
   if (META.some(m => hasCol(m.col))) metaHint();
   $('prKpis').innerHTML = kpiTiles([
@@ -121,30 +142,29 @@ export function render() {
     const avg = qa ? sAll.reduce((a, o) => a + o.after, 0) / qa : 0;
     return `<div class="card pcalc" id="pc${i}">
       <div class="pch"><b>${esc(c.plat)}</b><span class="pill" id="pcCutPill${i}"></span>
-        <span class="pclist">${c.list != null ? 'Saved price <b>' + rp(c.list) + '</b>' : '<span class="pill low">No price yet</span>'}</span></div>
+        <span class="pclist" id="pcList${i}"></span></div>
       <div class="pcin">
-        <div class="field"><label for="pcPrice${i}">Price (Rp)</label><input id="pcPrice${i}" data-i="${i}" data-k="price" type="number" inputmode="numeric" min="0" step="500" value="${c.price || ''}"></div>
-        <div class="field"><label for="pcMargin${i}">Target margin %</label><input id="pcMargin${i}" data-i="${i}" data-k="margin" type="number" inputmode="decimal" step="any"></div>
         <div class="field"><label for="pcCut${i}">Fee % <a href="#" class="reset hide" id="pcReset${i}" data-action="price-reset-cut" data-i="${i}">reset</a></label>
           <input id="pcCut${i}" data-i="${i}" data-k="cut" type="number" inputmode="decimal" min="0" step="any" value="${Math.round(c.cut * 10000) / 100}"></div>
       </div>
       <div class="totals" id="pcOut${i}"></div>
       <div class="hint">${qa ? `Sold ${q} in the last 30 days, ${qa} in total · average ${rp(avg)} per unit after discounts` : `Not sold on ${esc(c.plat)} yet`}</div>
-      <div class="vbtns"><button class="btn ghost sm" type="button" id="pcUndo${i}" data-action="price-undo" data-i="${i}">Undo</button>
-        <button class="btn accent sm" type="button" id="pcSave${i}" data-action="price-save" data-i="${i}">Save ${esc(c.plat)} price</button></div>
     </div>`;
   }).join('') : '<div class="card empty">No platforms. Add a “… Cut” row in Settings first.</div>';
   PD.calc.forEach((c, i) => calcOut(i));
 }
 /* refresh one platform card and the comparison table */
 function calcOut(i) {
-  const c = PD.calc[i], r = calc(c, c.price || 0), be = breakEven(c), v = simVoucher();
+  const c = PD.calc[i], price = curPrice(c), r = calc(c, price), be = breakEven(c), v = simVoucher(), pv = preview();
   const simCut = Math.abs(c.cut - c.cut0) > 1e-9;
   $('pcCutPill' + i).textContent = `Fee ${pct(c.cut0)} in Settings`;
   $('pcReset' + i).classList.toggle('hide', !simCut);
   $('pc' + i).classList.toggle('sim', simCut);
-  if (document.activeElement !== $('pcMargin' + i)) $('pcMargin' + i).value = c.price ? Math.round(r.margin * 1000) / 10 : '';
-  $('pcOut' + i).innerHTML = c.price ? `
+  $('pcList' + i).innerHTML = pv && price !== c.list
+    ? `<span class="pcprice changed">${price ? rp(price) : '—'}</span><small>after saving · now ${c.list != null ? rp(c.list) : 'no price'}</small>`
+    : c.list != null ? `<span class="pcprice">${rp(c.list)}</span><small>${pv ? 'unchanged after saving' : 'from the sheet'}</small>` : '<span class="pill low">No price yet</span>';
+  $('pc' + i).classList.toggle('pv', pv && price !== c.list);
+  $('pcOut' + i).innerHTML = price ? `
     ${r.disc ? `<div class="r disc"><span>Voucher ${esc(v.code)}</span><span>−${rp(r.disc)}</span></div><div class="r"><span>Customer pays</span><span>${rp(r.paid)}</span></div>` : ''}
     <div class="r fee"><span>${esc(c.plat)} fee (${pct(c.cut)}${simCut ? ', simulated' : ''})</span><span>−${rp(r.fee)}</span></div>
     <div class="r"><span>You receive</span><span>${rp(r.recv)}</span></div>
@@ -152,42 +172,36 @@ function calcOut(i) {
     <div class="r big ${r.profit < 0 ? 'neg' : ''}"><span>Profit per unit</span><span>${r.profit < 0 ? '−' : ''}${rp(Math.abs(r.profit))}</span></div>
     <div class="r"><span>Margin · markup on COGS</span><span>${pct(r.margin)} · ${PD.cogs ? pct(r.markup) : '—'}</span></div>
     <div class="r"><span>Break-even price</span><span>${be ? rp(be) : '—'}</span></div>`
-    : '<div class="empty">Type a price or a target margin.</div>';
-  const changed = c.price > 0 && c.price !== c.list;
-  $('pcSave' + i).disabled = !changed; $('pcUndo' + i).disabled = !changed;
-  $('pcPrice' + i).classList.toggle('changed', changed);
+    : `<div class="empty">No ${esc(c.plat)} price in Product Pricing.</div>`;
   renderCompare();
 }
 function renderCompare() {
   $('prCompare').innerHTML = PD.calc.length ? `<table><tr><th>Platform</th><th class="n">Price</th><th class="n">You receive</th><th class="n">Profit</th><th class="n">Margin</th></tr>
-    ${PD.calc.map(c => { const r = calc(c, c.price || 0); return `<tr><td>${esc(c.plat)}${c.price !== c.list && c.price ? '<small class="edited">edited, not saved</small>' : ''}</td><td class="n">${c.price ? rp(c.price) : '—'}</td>
-      <td class="n">${c.price ? rp(r.recv) : '—'}</td><td class="n${r.profit < 0 ? ' neg' : ''}">${c.price ? rp(r.profit) : '—'}</td><td class="n">${c.price ? pct(r.margin) : '—'}</td></tr>`; }).join('')}</table>` : '';
+    ${PD.calc.map(c => { const price = curPrice(c), r = calc(c, price); return `<tr><td>${esc(c.plat)}${preview() && price !== c.list ? '<small class="edited">after saving</small>' : ''}</td><td class="n">${price ? rp(price) : '—'}</td>
+      <td class="n">${price ? rp(r.recv) : '—'}</td><td class="n${r.profit < 0 ? ' neg' : ''}">${price ? rp(r.profit) : '—'}</td><td class="n">${price ? pct(r.margin) : '—'}</td></tr>`; }).join('')}</table>` : '';
 }
 function resetCut(i) { const c = PD.calc[i]; c.cut = c.cut0; $('pcCut' + i).value = Math.round(c.cut * 10000) / 100; calcOut(i); }
-function undoPrice(i) { const c = PD.calc[i]; c.price = c.list != null ? c.list : 0; $('pcPrice' + i).value = c.price || ''; calcOut(i); }
-async function savePrice(i) {
-  const c = PD.calc[i], p = PD.p, price = Math.round(c.price);
-  if (!(price > 0)) return toast('Enter a price above 0.', true);
-  const r = calc(c, price);
-  if (r.profit < 0 && !confirm(`At ${rp(price)} you lose ${rp(-r.profit)} per unit on ${c.plat}. Save anyway?`)) return;
-  busy(true, `Saving ${c.plat} price…`);
+function tmHint() {
+  const d = tmDirty();
+  $('prTmHint').innerHTML = d ? `was ${pct(PD.tm0)} · the prices below show what the sheet will give` : 'Sets every platform price through the Product Pricing formula';
+  $('btnTm').disabled = !d; $('btnTmUndo').classList.toggle('hide', !d);
+  $('prTm').classList.toggle('changed', d);
+}
+async function saveTm() {
+  const v = parsePct($('prTm').value), p = PD.p;
+  if (v == null || !(v >= 0 && v < 0.995)) return toast('Enter a target margin from 0 to 99%.', true);
+  const low = PD.calc.filter(c => calc(c, prodCalc(PD.cogs0, v).prices[c.plat] || 0).profit < 0).map(c => c.plat);
+  if (low.length && !confirm(`At ${pct(v)} you lose money per unit on ${low.join(', ')}. Save anyway?`)) return;
+  busy(true, 'Saving target margin…');
   try {
-    const t = (await readTabs([T.price]))[T.price];
-    /* the row the app reads: the last Active (or status-less) row for this product + platform */
-    const rows = t.rows.filter(x => same(x['Product ID'], p.id) && String(x.Platform).trim() === c.plat && (!x.Status || String(x.Status) === 'Active'));
-    const x = rows[rows.length - 1];
-    if ((x ? num(x.Price) : null) !== c.list) { await getData(); render(); throw new Error(`The ${c.plat} price was changed in the sheet meanwhile. The current price is shown now; check it and save again.`); }
-    let row = x && x._row, writes;
-    if (x) writes = [rowWrite(t, row, { 'Price': price })];
-    else {
-      row = t.free(1)[0];
-      const obj = { 'Product ID': p.id, 'Platform': txt(c.plat), 'Price': price, 'Status': txt('Active') };
-      if (t.has('ID')) obj.ID = t.nextId();
-      writes = [rowWrite(t, row, obj)];
-    }
-    await commit(writes, [fmtReq(t, row, 'Price', FMT.rp)]);
+    const t = (await readTabs([T.prod]))[T.prod], x = t.rows.find(r => same(r.ID, p.id));
+    if (!x) throw new Error(`Product #${p.id} is no longer in the sheet.`);
+    if (!t.has('Target Margin')) throw new Error('The Product tab has no Target Margin column anymore.');
+    if (Math.abs(frac(x['Target Margin']) - PD.tm0) > 1e-9) { const was = PD.tm0; await getData(); render(); throw new Error(`Target margin was changed in the sheet meanwhile (${pct(was)} → ${pct(frac(x['Target Margin']))}). Check it and save again.`); }
+    await commit([rowWrite(t, x._row, { 'Target Margin': v })], [fmtReq(t, x._row, 'Target Margin', TM_FMT)]);
+    PD.tm0 = v; PD.tm = v;
     await getData(); render();
-    toast(`${c.plat} price saved: ${rp(price)}.`);
+    toast(`Target margin saved: ${pct(v)}. Prices are recalculated by the sheet.`);
   } catch (e) { if (!e.auth) toast(e.message, true); }
   finally { busy(false); }
 }
@@ -215,7 +229,7 @@ async function saveMeta() {
 }
 function cogsHint() {
   const d = cogsDirty();
-  $('prCogsHint').innerHTML = d ? `was ${rp(PD.cogs0)} · the prices below use the new COGS` : 'Used for profit on every page and in open monthly reports';
+  $('prCogsHint').innerHTML = d ? `was ${rp(PD.cogs0)} · the prices below show what the sheet will give` : 'Used for profit on every page and in open monthly reports';
   $('btnCogs').disabled = !d; $('btnCogsUndo').classList.toggle('hide', !d);
   $('prCogs').classList.toggle('changed', d);
 }

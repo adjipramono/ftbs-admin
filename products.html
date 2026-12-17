@@ -22,7 +22,10 @@
       <div class="field"><label for="npCogs">COGS per unit (Rp)</label><input id="npCogs" type="text" inputmode="numeric" placeholder="e.g. 18.000" autocomplete="off"></div>
       <div class="field"><label for="npStock">Starting stock</label><input id="npStock" type="number" inputmode="numeric" step="1" min="0" value="0"></div>
     </div>
-    <div class="hint" id="npHint">The SKU is filled in by the sheet’s formula. After adding, the product page opens so you can set its price for each platform.</div>
+    <div class="grid keep hide" data-col="Target Margin" style="margin-top:12px">
+      <div class="field"><label for="npMargin">Target margin %</label><input id="npMargin" type="number" inputmode="decimal" min="0" max="99" step="any" placeholder="e.g. 30"></div>
+    </div>
+    <div class="hint" id="npHint">The SKU and the prices are filled in by the sheet’s formulas (from COGS, target margin, overhead and each platform’s fee). After adding, the product page opens.</div>
     <div class="vbtns"><button class="btn ghost sm" type="button" data-action="product-cancel">Cancel</button>
       <button class="btn accent sm" type="button" id="btnNewProd" data-action="product-add">Add product</button></div>
   </div>

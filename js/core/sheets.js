@@ -122,3 +122,26 @@ export async function readFormula(tab, header, row) {
   const v = ((r.values || [])[0] || [])[0];
   return typeof v === 'string' && v.startsWith('=') ? v : '';
 }
+/* the formula cells of one row: { header: '=…' } (one request). A column filled by one spilling formula
+ * (=ARRAYFORMULA(…) or ={…} at its top) is left out: copying it into another row would break the spill. */
+export async function rowFormulas(tab, row) {
+  const r = await api(`/values/${encodeURIComponent(`${q(tab.name)}!A${row}:${letter(tab.headers.length)}${row}`)}?valueRenderOption=FORMULA`);
+  const v = (r.values || [])[0] || [], out = {};
+  tab.headers.forEach((h, i) => { const f = v[i]; if (typeof f === 'string' && f.startsWith('=') && !/^=\s*(ARRAYFORMULA\s*\(|\{)/i.test(f)) out[h] = f; });
+  return out;
+}
+/* copyPaste requests: the formulas of these headers from row src into each row of dst (relative references follow the row) */
+export function copyFormulaReqs(tab, src, dst, headers) {
+  const sid = SHEET_IDS[tab.name];
+  return dst.flatMap(r => headers.map(h => { const c = tab.col(h); return { copyPaste: { pasteType: 'PASTE_FORMULA',
+    source: { sheetId: sid, startRowIndex: src - 1, endRowIndex: src, startColumnIndex: c, endColumnIndex: c + 1 },
+    destination: { sheetId: sid, startRowIndex: r - 1, endRowIndex: r, startColumnIndex: c, endColumnIndex: c + 1 } } }; }));
+}
+/* formula columns of a tab the app doesn't write itself, copied from its last filled row into new rows:
+ * keeps per-row formulas (Status, SKU, Price After Margin, …) going below the end of a Sheets Table */
+export async function formulaFill(tab, newRows, written) {
+  const src = tab.rows.filter(x => !newRows.includes(x._row)).reduce((m, x) => Math.max(m, x._row), 0);
+  if (!src || !newRows.length) return [];
+  const f = await rowFormulas(tab, src), hs = Object.keys(f).filter(h => !(h in written));
+  return hs.length ? copyFormulaReqs(tab, src, newRows, hs) : [];
+}

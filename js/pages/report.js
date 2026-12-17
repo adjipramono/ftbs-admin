@@ -12,7 +12,7 @@ import { D, getData, groupOrders } from '../core/data.js';
 import { readTabs, rowWrite, fmtReq, commit, api, loadSheetIds, letter, q, SHEET_IDS } from '../core/sheets.js';
 import { periodDays, periodRange, periodKeyOf, keyLabel, keyId, idKey, rangeLabel, reportRow, START_KEY, END_KEY } from '../core/periods.js';
 import { busy, toast } from '../core/ui.js';
-import { retParts, stockSign } from '../core/returns.js';
+import { retCogs as retCogsOf } from '../core/returns.js';
 import { kpiTiles } from '../components/kpi-tiles.js';
 
 /* OPEX rules. Amounts and rates live in the Setting tab (rows added with these defaults when missing):
@@ -78,8 +78,7 @@ function compute(k) {
     return { name: n, after: sum(l, o => o.after), cut: sum(l, o => o.cut), refund: ref, cutBack: back, ship, returns: rr.length,
       value: sum(l, o => o.after - o.cut) - ref + back - ship, orders: groupOrders(l).length }; }).filter(p => D.platforms.some(x => x.name === p.name) || p.orders || p.returns);
   /* a restocked refund undoes the sale's COGS; a written-off replacement sends one more unit out */
-  const partsCogs = r => retParts(r.order, r).reduce((a, x) => a + x.qty * ((D.pById[x.prodId] || {}).cogs || 0), 0);
-  const retCogs = sum(rets, r => r.order ? -stockSign(r) * partsCogs(r) : 0);
+  const retCogs = sum(rets, retCogsOf);
   const cogs = sum(lines, o => o.cogs) + retCogs, collab = 0;
   const net = rev - disc - cut - refunds + cutBack, gp = net - cogs - collab, op = opexOf(gp);
   const prod = { books: RP.input.books, packaging: RP.input.packaging };

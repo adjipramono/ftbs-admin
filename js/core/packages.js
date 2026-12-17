@@ -23,6 +23,17 @@ export function pkgCalc(items, margin) {
   D.platforms.forEach(p => { prices[p.name] = pao > 0 && p.cut < 1 ? roundUp1000(pao / (1 - p.cut)) : null; });
   return { units, cogs, pam, overhead, pao, prices };
 }
+/* One product, the same way as the Product and Product Pricing formulas (used to preview a COGS or margin not saved yet):
+ *   Price After Margin   = COGS / (1 − Target Margin)
+ *   Price After Overhead = Price After Margin + Overhead Cost / Monthly Qty Sold
+ *   Price on a platform  = ROUNDUP(Price After Overhead / (1 − "<Platform> Cut"), −3)  */
+export function prodCalc(cogs, margin) {
+  const pam = margin < 1 ? cogs / (1 - margin) : 0;
+  const perSale = num(D.settings[MONTHLY_QTY_KEY]) ? num(D.settings[OVERHEAD_KEY]) / num(D.settings[MONTHLY_QTY_KEY]) : 0;
+  const pao = pam + perSale, prices = {};
+  D.platforms.forEach(p => { prices[p.name] = pao > 0 && p.cut < 1 ? roundUp1000(pao / (1 - p.cut)) : null; });
+  return { pam, pao, prices };
+}
 /* what the contents cost bought one by one on a platform (null when a product has no price there) */
 export function separatePrice(items, plat) {
   let sum = 0;
