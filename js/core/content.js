@@ -1,7 +1,7 @@
 /* Product content in the sheet: images (Product Image tab, files in Drive), specifications (Product Spec tab)
  * and what the product is good for (Product → Good For, options in Setting → Good For Options).
  * Every save reads the tabs again first and stops when someone changed the same product meanwhile. */
-import { T, CONTENT, CONTENT_HEADS, GOOD_FOR_COL, GOOD_FOR_KEY, IMG_FOLDER_KEY } from './config.js';
+import { T, CONTENT, CONTENT_HEADS, GOOD_FOR_COL, GOOD_FOR_KEY, IMG_FOLDER_KEY, DESC_COL } from './config.js';
 import { txt, same } from './format.js';
 import { api, readTabs, rowWrite, commit, loadSheetIds, letter, q, SHEET_IDS } from './sheets.js';
 import { D, splitList } from './data.js';
@@ -10,10 +10,11 @@ import { ensureFolder, uploadImage, trashFile, imgSrc } from './drive.js';
 /* what "Set up product content" still has to make */
 export function contentMissing() {
   const miss = Object.values(CONTENT).filter(n => !(n in SHEET_IDS));
-  if (!D.prodCols.includes(GOOD_FOR_COL)) miss.push(`${T.prod} → ${GOOD_FOR_COL}`);
+  PROD_COLS.forEach(c => { if (!D.prodCols.includes(c)) miss.push(`${T.prod} → ${c}`); });
   return miss;
 }
-/* make the missing tabs (with their headers) and the Good For column at the end of Product */
+const PROD_COLS = [DESC_COL, GOOD_FOR_COL];
+/* make the missing tabs (with their headers) and the Description / Good For columns at the end of Product; → what was added */
 export async function setupContent() {
   await loadSheetIds(true);
   const add = Object.values(CONTENT).filter(n => !(n in SHEET_IDS));
@@ -23,9 +24,10 @@ export async function setupContent() {
   }
   const data = add.map(n => ({ range: `${q(n)}!A1:${letter(CONTENT_HEADS[n].length)}1`, values: [CONTENT_HEADS[n].map(txt)] }));
   const P = (await readTabs([T.prod]))[T.prod];
-  if (!P.has(GOOD_FOR_COL)) data.push({ range: `${q(T.prod)}!${letter(P.headers.length + 1)}1`, values: [[txt(GOOD_FOR_COL)]] });
+  const cols = PROD_COLS.filter(c => !P.has(c));
+  if (cols.length) data.push({ range: `${q(T.prod)}!${letter(P.headers.length + 1)}1:${letter(P.headers.length + cols.length)}1`, values: [cols.map(txt)] });
   if (data.length) await api('/values:batchUpdate', { valueInputOption: 'USER_ENTERED', data });
-  return add;
+  return add.map(n => `the ${n} tab`).concat(cols.map(c => `the ${c} column`));
 }
 
 const delRows = (name, rows) => rows.slice().sort((a, b) => b - a).map(r => ({ deleteDimension: { range: { sheetId: SHEET_IDS[name], dimension: 'ROWS', startIndex: r - 1, endIndex: r } } }));
@@ -118,4 +120,27 @@ export async function saveGoodFor(pid, uses, was) {
   if (add.length) writes.push(settingWrite(S, GOOD_FOR_KEY, opts.concat(add).join(', ')));
   await commit(writes, []);
   return add;
+}
+
+/* the product's description (plain text, line breaks kept) */
+export async function saveDescription(pid, text, was) {
+  const P = (await readTabs([T.prod]))[T.prod], x = P.rows.find(r => same(r.ID, pid));
+  if (!x) throw new Error(`Product #${pid} is no longer in the sheet.`);
+  if (!P.has(DESC_COL)) throw new Error('The Product tab has no Description column anymore.');
+  if (String(x[DESC_COL]) !== was)
+    throw Object.assign(new Error('The description was changed in the sheet meanwhile. The current one is shown now; check and save again.'), { stale: true });
+  await commit([rowWrite(P, x._row, { [DESC_COL]: txt(text) })], []);
+}
+/* take a use off the shared list (Setting → Good For Options) and off every product that has it; → product IDs changed */
+export async function deleteUse(use) {
+  const t = await readTabs([T.prod, T.set]), P = t[T.prod], S = t[T.set], key = use.toLowerCase();
+  const writes = [], changed = [];
+  if (P.has(GOOD_FOR_COL)) P.rows.forEach(r => {
+    const l = splitList(r[GOOD_FOR_COL]), keep = l.filter(u => u.toLowerCase() !== key);
+    if (keep.length !== l.length) { writes.push(rowWrite(P, r._row, { [GOOD_FOR_COL]: txt(keep.join(', ')) })); changed.push(r.ID); }
+  });
+  const sx = S.rows.find(r => String(r.Config).trim() === GOOD_FOR_KEY);
+  if (sx) { const l = splitList(sx.Value), keep = l.filter(u => u.toLowerCase() !== key); if (keep.length !== l.length) writes.push(rowWrite(S, sx._row, { 'Value': txt(keep.join(', ')) })); }
+  if (writes.length) await commit(writes, []);
+  return changed;
 }

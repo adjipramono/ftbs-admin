@@ -1,4 +1,4 @@
-/* The Content view of product.html: hero image, detail images, specifications and what the product is good for.
+/* The Content view of product.html: hero image, detail images, description, specifications and what the product is good for.
  * Images are uploaded to Drive (see core/drive.js) and listed in the Product Image tab; specs in Product Spec;
  * uses in Product → Good For. Captions / order and specs / uses are edited here and saved with their own buttons. */
 import { $, actions } from '../core/dom.js';
@@ -7,16 +7,18 @@ import { D, getData } from '../core/data.js';
 import { busy, toast } from '../core/ui.js';
 import { askDrive } from '../core/auth.js';
 import { driveReady, shrink, imgSrc, imgFallback } from '../core/drive.js';
-import { contentMissing, setupContent, addImages, saveImages, deleteImage, saveSpecs, saveGoodFor } from '../core/content.js';
+import { contentMissing, setupContent, addImages, saveImages, deleteImage, saveSpecs, saveGoodFor, saveDescription, deleteUse } from '../core/content.js';
 
 /* CS: what is being edited for product CS.pid; *0 = as in the sheet */
-const CS = { pid: null, imgs: [], imgs0: '', specs: [], specs0: '', uses: [], uses0: [], dropImgs: false };
+const CS = { pid: null, imgs: [], imgs0: '', specs: [], specs0: '', uses: [], uses0: [], desc: '', desc0: '', editUses: false, dropImgs: false };
 const imgSig = l => l.map(i => [i.id, i.hero ? 1 : 0, i.caption].join(':')).join('|');
 const specSig = l => l.map(s => s.name.trim() + '=' + s.value.trim()).filter(x => x !== '=').join('|');
 const imgsDirty = () => imgSig(CS.imgs) !== CS.imgs0;
 const specsDirty = () => specSig(CS.specs) !== CS.specs0;
 const usesDirty = () => CS.uses.join('|') !== CS.uses0.join('|');
-export const contentDirty = () => !!CS.pid && (imgsDirty() || specsDirty() || usesDirty());
+const descDirty = () => CS.desc.trim() !== CS.desc0.trim();
+export const contentDirty = () => !!CS.pid && (imgsDirty() || specsDirty() || usesDirty() || descDirty());
+const DESC_MAX = 3000;
 const srcOf = (i, w) => i.fileId ? imgSrc(i.fileId, w) : i.url;
 let pick = 'Detail', reload = () => {};
 
@@ -27,6 +29,7 @@ export function initContent(onSaved) {
     const d = e.target.dataset;
     if (d.cap != null) { CS.imgs[+d.cap].caption = e.target.value; imgsHint(); }
     if (d.spec != null) { CS.specs[+d.spec][d.k] = e.target.value; specsHint(); }
+    if (e.target.id === 'csDesc') { CS.desc = e.target.value; descHint(); }
   });
   $('prContent').addEventListener('keydown', e => { if (e.target.id === 'gfNew' && e.key === 'Enter') { e.preventDefault(); addUse(); } });
   actions({
@@ -43,6 +46,10 @@ export function initContent(onSaved) {
     'spec-move': el => { const i = +el.dataset.i, j = i + Number(el.dataset.d), l = CS.specs; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; drawSpecs(); },
     'spec-undo': () => { CS.specs = (D.specs[CS.pid] || []).map(s => ({ name: s.name, value: s.value })); drawSpecs(); },
     'spec-save': saveSpecList,
+    'desc-undo': () => { CS.desc = CS.desc0; $('csDesc').value = CS.desc; descHint(); },
+    'desc-save': saveDesc,
+    'use-edit': () => { CS.editUses = !CS.editUses; drawUses(); },
+    'use-delete': el => removeUse(el.dataset.u),
     'use-toggle': el => { const u = el.dataset.u; CS.uses = CS.uses.includes(u) ? CS.uses.filter(x => x !== u) : CS.uses.concat(u); drawUses(); },
     'use-add': addUse,
     'use-undo': () => { CS.uses = CS.uses0.slice(); drawUses(); },
@@ -57,21 +64,22 @@ function fromData(force) {
   if (force) return;
   CS.specs = (D.specs[CS.pid] || []).map(s => ({ name: s.name, value: s.value })); CS.specs0 = specSig(CS.specs);
   CS.uses0 = (p && p.goodFor) || []; CS.uses = CS.uses0.slice();
+  CS.desc0 = (p && p.desc) || ''; CS.desc = CS.desc0;
 }
 export function renderContent(pid) {
   if (pid != null && pid !== CS.pid) { CS.pid = pid; fromData(); }
   else if (pid != null) {             /* same product, data reloaded: keep unsaved edits */
-    const keep = { imgs: !CS.dropImgs && imgsDirty() && CS.imgs, specs: specsDirty() && CS.specs, uses: usesDirty() && CS.uses };
+    const keep = { imgs: !CS.dropImgs && imgsDirty() && CS.imgs, specs: specsDirty() && CS.specs, uses: usesDirty() && CS.uses, desc: descDirty() && CS.desc };
     CS.dropImgs = false;
     fromData();
     if (keep.imgs) CS.imgs = keep.imgs.filter(i => (D.images[CS.pid] || []).some(x => x.id === i.id));
-    if (keep.specs) CS.specs = keep.specs; if (keep.uses) CS.uses = keep.uses;
+    if (keep.specs) CS.specs = keep.specs; if (keep.uses) CS.uses = keep.uses; if (keep.desc !== false) CS.desc = keep.desc;
   }
   const miss = contentMissing();
   if (miss.length) {
     $('prContent').innerHTML = `<div class="card"><h2>Product content</h2>
-      <p class="hint">Hero image, detail images, specifications and what each product is good for. They need ${miss.length > 1 ? 'these' : 'this'} in the sheet: <b>${miss.map(esc).join('</b>, <b>')}</b>.
-      The app can add ${miss.length > 1 ? 'them' : 'it'} now (new tabs with their headers; a column at the end of Product). Nothing else in the sheet changes.</p>
+      <p class="hint">Hero image, detail images, description, specifications and what each product is good for. They need ${miss.length > 1 ? 'these' : 'this'} in the sheet: <b>${miss.map(esc).join('</b>, <b>')}</b>.
+      The app can add ${miss.length > 1 ? 'them' : 'it'} now (new tabs with their headers; columns at the end of Product). Nothing else in the sheet changes.</p>
       <button class="btn accent" type="button" data-action="content-setup">Set up product content</button></div>`;
     return;
   }
@@ -86,11 +94,16 @@ export function renderContent(pid) {
         <div class="vbtns"><button class="btn ghost sm" type="button" id="csImgUndo" data-action="img-undo">Undo</button>
           <button class="btn accent sm" type="button" id="csImgSave" data-action="img-save">Save images</button></div></div>
       <div>
+        <div class="card"><h2>Description</h2>
+          <textarea id="csDesc" rows="6" maxlength="${DESC_MAX}" placeholder="What the product is, what makes it special, how it feels to use…"></textarea>
+          <div class="hint" id="csDescHint"></div>
+          <div class="vbtns"><button class="btn ghost sm" type="button" id="csDescUndo" data-action="desc-undo">Undo</button>
+            <button class="btn accent sm" type="button" id="csDescSave" data-action="desc-save">Save description</button></div></div>
         <div class="card"><h2>Specification</h2><div id="csSpecs"></div>
           <button class="btn ghost sm" type="button" data-action="spec-add">+ Add a line</button>
           <div class="vbtns"><button class="btn ghost sm" type="button" id="csSpecUndo" data-action="spec-undo">Undo</button>
             <button class="btn accent sm" type="button" id="csSpecSave" data-action="spec-save">Save specification</button></div></div>
-        <div class="card"><h2>Good for</h2><div class="chips" id="csUses"></div>
+        <div class="card"><h2>Good for <a href="#" class="seg-r editlink" id="csUseEdit" data-action="use-edit">Edit list</a></h2><div class="chips" id="csUses"></div>
           <div class="usenew"><input id="gfNew" type="text" placeholder="Add a use, e.g. Daily journaling" autocomplete="off" maxlength="60">
             <button class="btn ghost sm" type="button" data-action="use-add">Add</button></div>
           <div class="hint" id="csUseHint"></div>
@@ -98,7 +111,8 @@ export function renderContent(pid) {
             <button class="btn accent sm" type="button" id="csUseSave" data-action="use-save">Save</button></div></div>
       </div>
     </div>`;
-  drawImages(); drawSpecs(); drawUses();
+  $('csDesc').value = CS.desc;
+  drawImages(); drawSpecs(); drawUses(); descHint();
 }
 
 /* ---------- images ---------- */
@@ -182,10 +196,16 @@ async function saveSpecList() {
 }
 
 /* ---------- good for ---------- */
+const usedBy = u => D.products.filter(p => (p.goodFor || []).some(x => x.toLowerCase() === u.toLowerCase()));
 function drawUses() {
-  const all = [...new Set(D.goodForOptions.concat(CS.uses))];
-  $('csUses').innerHTML = all.length ? all.map(u => `<button type="button" class="chip${CS.uses.includes(u) ? ' on' : ''}" data-action="use-toggle" data-u="${esc(u)}" aria-pressed="${CS.uses.includes(u)}">${esc(u)}</button>`).join('')
+  const all = [...new Set(D.goodForOptions.concat(CS.uses))], ed = CS.editUses;
+  $('csUseEdit').textContent = ed ? 'Done' : 'Edit list';
+  $('csUses').classList.toggle('editing', ed);
+  $('csUses').innerHTML = all.length ? all.map(u => ed
+      ? `<span class="chip del${CS.uses.includes(u) ? ' on' : ''}">${esc(u)}<button type="button" data-action="use-delete" data-u="${esc(u)}" aria-label="Delete ${esc(u)} from the list">✕</button></span>`
+      : `<button type="button" class="chip${CS.uses.includes(u) ? ' on' : ''}" data-action="use-toggle" data-u="${esc(u)}" aria-pressed="${CS.uses.includes(u)}">${esc(u)}</button>`).join('')
     : '<div class="empty">No uses yet. Add the first one below.</div>';
+  if (ed) { $('csUseHint').innerHTML = 'Tap ✕ to delete a use from the list and from every product that has it. Tap <b>Done</b> when finished.'; $('csUseSave').disabled = true; $('csUseUndo').classList.add('hide'); return; }
   const d = usesDirty(), fresh = CS.uses.filter(u => !D.goodForOptions.includes(u));
   $('csUseSave').disabled = !d; $('csUseUndo').classList.toggle('hide', !d);
   $('csUseHint').innerHTML = d ? `Not saved yet${fresh.length ? ` · ${fresh.map(esc).join(', ')} will be added to the list for every product` : ''}` : 'Tap to pick; the list is shared by all products (Setting → Good For Options)';
@@ -203,10 +223,39 @@ async function saveUses() {
   finally { busy(false); }
 }
 
+async function removeUse(u) {
+  const n = usedBy(u).length, other = usedBy(u).filter(p => p.id !== CS.pid).length;
+  if (!confirm(`Delete “${u}” from the Good For list?${n ? `\n\n${n === 1 && !other ? 'This product has it' : `${n} product${n > 1 ? 's have' : ' has'} it`}; it will be taken off ${n > 1 ? 'them' : 'it'} too.` : ''}`)) return;
+  busy(true, 'Deleting…');
+  try {
+    const changed = await deleteUse(u), k = u.toLowerCase();
+    /* this product's picks (saved and unsaved) lose it too */
+    CS.uses = CS.uses.filter(x => x.toLowerCase() !== k); CS.uses0 = CS.uses0.filter(x => x.toLowerCase() !== k);
+    await reloadAll();
+    toast(`Deleted “${u}”${changed.length ? ` (taken off ${changed.length} product${changed.length > 1 ? 's' : ''})` : ''}.`);
+  } catch (e) { if (!e.auth) toast(e.message, true); }
+  finally { busy(false); }
+}
+
+/* ---------- description ---------- */
+function descHint() {
+  const d = descDirty(), n = CS.desc.length;
+  $('csDescSave').disabled = !d; $('csDescUndo').classList.toggle('hide', !d);
+  $('csDesc').classList.toggle('changed', d);
+  $('csDescHint').textContent = `${d ? 'Not saved yet · ' : ''}${n.toLocaleString('id-ID')} / ${DESC_MAX.toLocaleString('id-ID')} characters`;
+}
+async function saveDesc() {
+  const text = CS.desc.trim().replace(/\r\n/g, '\n');
+  busy(true, 'Saving description…');
+  try { await saveDescription(CS.pid, text, CS.desc0); CS.desc = CS.desc0 = text; await reloadAll(); toast(text ? 'Description saved.' : 'Description cleared.'); }
+  catch (e) { if (!e.auth) { if (e.stale) { CS.desc = CS.desc0; await reloadAll(); } toast(e.message, true); } }
+  finally { busy(false); }
+}
+
 /* ---------- setup / reload ---------- */
 async function setup() {
   busy(true, 'Setting up product content…');
-  try { const add = await setupContent(); await reloadAll(); toast(add.length ? `Added the ${add.join(' and ')} tab${add.length > 1 ? 's' : ''}.` : 'Product content is set up.'); }
+  try { const add = await setupContent(); await reloadAll(); toast(add.length ? `Added ${add.join(', ')}.` : 'Product content is set up.'); }
   catch (e) { if (!e.auth) toast(e.message, true); }
   finally { busy(false); }
 }

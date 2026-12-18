@@ -81,3 +81,9 @@ img.broken { object-fit: contain; opacity: .35; }
 @media (max-width: 640px) { .specrow { grid-template-columns: minmax(0, 1fr) auto auto; } .specrow input[data-k="value"] { grid-column: 1 / -1; grid-row: 2; } }
 .pcin input[data-k="price"] { font-size: 20px; font-weight: 700; }
 .pcalc.ovr .pclist small { color: var(--accent-dark); font-weight: 600; }
+#csDesc { width: 100%; min-height: 140px; resize: vertical; line-height: 1.5; }
+.card h2 .editlink { font: 600 13px var(--body); color: var(--accent-dark); text-decoration: underline; }
+.chip.del { display: inline-flex; align-items: center; gap: 6px; cursor: default; padding-right: 4px; }
+.chip.del button { border: 0; background: rgba(0,0,0,.08); color: inherit; width: 22px; height: 22px; border-radius: 50%; font-size: 11px; line-height: 1; cursor: pointer; }
+.chip.del.on button { background: rgba(255,255,255,.25); }
+.chips.editing + .usenew { display: none; }

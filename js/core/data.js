@@ -1,5 +1,5 @@
 /* The app's view of the sheet: loaded once per page (getData) and shared by every module as D. */
-import { T, NEED, REPORT_TAB, PKG, RET_TAB, CONTENT, GOOD_FOR_COL, GOOD_FOR_KEY } from './config.js';
+import { T, NEED, REPORT_TAB, PKG, RET_TAB, CONTENT, GOOD_FOR_COL, GOOD_FOR_KEY, DESC_COL } from './config.js';
 import { num, frac, phoneShow } from './format.js';
 import { toSerial, hmToFrac } from './dates.js';
 import { readTabs, SHEET_IDS } from './sheets.js';
@@ -22,7 +22,8 @@ export async function getData() {
     cogs: num(p.COGS), stock: num(p.Stock), type: String(p.Type || '').trim(),
     /* Target Margin drives the Product Pricing formula; null when the column isn't there */
     margin: p['Target Margin'] === undefined ? null : frac(p['Target Margin']),
-    goodFor: p[GOOD_FOR_COL] === undefined ? null : splitList(p[GOOD_FOR_COL]) }));
+    goodFor: p[GOOD_FOR_COL] === undefined ? null : splitList(p[GOOD_FOR_COL]),
+    desc: p[DESC_COL] === undefined ? null : String(p[DESC_COL]) }));
   const prices = {};
   DB[T.price].rows.forEach(r => { if (!r.Status || String(r.Status) === 'Active') prices[r['Product ID'] + '|' + String(r.Platform).trim()] = num(r.Price); });
   const vouchers = DB[T.voucher].rows.map(v => {

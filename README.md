@@ -13,7 +13,7 @@ so admins never have to open the sheet itself.
 | `customers.html` | Customer list with order count, spend, last order, WhatsApp button; tap a customer to open their page |
 | `customer.html` | One customer (`?id=12`): spend, orders, average order, profit, monthly chart, favourite products, platforms, vouchers, and their full transaction log |
 | `products.html` | Stock, COGS and the price per platform; tap a product to open it; **+ Add product** (name, category, type, COGS, starting stock, target margin); SKU, Price After Margin / Overhead and its Product Pricing rows (one per platform) get the sheet's formulas |
-| `product.html` | One product (`?id=3`). **Sales & pricing**: edit category, type, stock, COGS per unit and Target Margin; each platform's price (the sheet's formula by default, or a price set for that platform), with what you receive and the profit (fee from Settings, voucher and fee simulation, break-even). **Content** (`#content`): hero image, detail images with captions, specification (Size: A5, Paper: 100gsm…) and what it is good for |
+| `product.html` | One product (`?id=3`). **Sales & pricing**: edit category, type, stock, COGS per unit and Target Margin; each platform's price (the sheet's formula by default, or a price set for that platform), with what you receive and the profit (fee from Settings, voucher and fee simulation, break-even). **Content** (`#content`): hero image, detail images with captions, description, specification (Size: A5, Paper: 100gsm…) and what it is good for |
 | `settings.html` | View and edit every row of the **Setting** tab (Value column), add new settings |
 | `report.html` | Monthly report (Admin, password): Top Line, what to withdraw from each platform, Mid Line, OPEX & expenses, Production (typed in), Net Profit; **Compile & close** saves the month to the **Report** tab and locks its orders |
 | `packages.html` | Packages (Admin, password): each package's contents, COGS, prices per platform compared with buying the products separately, how many the stock can make and how many were sold; add, edit (name, target margin, status, products × qty), activate/deactivate, delete (only if never sold) |
@@ -116,8 +116,8 @@ asked once for Drive the first time they add an image (**Allow Drive access** on
   The Report tab gets the columns Returns, Refunds, Cut Refunded, Returns COGS and Return Shipping (COGS saved is the total).
 - **Product content** (product page → Content). The first time, **Set up product content** adds the tabs
   **Product Image** (ID, Product ID, Kind Hero/Detail, File ID, URL, Caption, Sort, Public) and **Product Spec**
-  (ID, Product ID, Name, Value, Sort), and a **Good For** column at the end of Product (extend the Product Table over it
-  if you like). Nothing else changes.
+  (ID, Product ID, Name, Value, Sort), and **Description** and **Good For** columns at the end of Product (extend the
+  Product Table over them if you like). Nothing else changes. If a column is missing later, the same button adds just it.
   - Images: photos are made smaller (longest side 1600 px, JPEG) and uploaded to the Drive folder **FTBS Product Images**
     (its ID is kept in Setting → Product Image Folder; an admin who can't add to it gets their own folder). Each file is
     shared "anyone with the link can view" so a catalog can use the **URL** column (`https://lh3.googleusercontent.com/d/<File ID>`,
@@ -125,10 +125,13 @@ asked once for Drive the first time they add an image (**Allow Drive access** on
     through Drive instead; ask the Workspace admin to allow it before building a public catalog.
     One hero per product (replacing it moves the old file to Drive's trash); detail images keep the order of Sort.
     Deleting an image removes its row and trashes its file (restorable in Drive for 30 days).
+  - Description: free text (up to 3,000 characters, line breaks kept) in Product → Description.
   - Specification: one row per line, in order; lines can be added, removed and reordered, names are suggested from
     other products.
   - Good for: tags picked from Setting → **Good For Options** (comma separated, shared by all products); a use typed new
     on a product is added there when you save. Saved on the product as "Daily journaling, Mind refreshment".
+    **Edit list** shows a ✕ on each use: deleting one takes it off the list and off every product that has it
+    (after a confirmation that says how many products use it). Untick a use to take it off just this product.
 - Columns are matched by **header name**. You can move columns, but don't rename the headers.
 - Delete removes the row from the Order tab. Use the sheet's version history to recover it.
 

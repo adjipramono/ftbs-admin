@@ -37,13 +37,13 @@ export const RET_TAB = 'Returned';
 /* optional product content tabs (made by "Set up product content" on a product page):
  * Product Image: one row per image (Kind Hero / Detail; the file is in the Drive folder named in Setting → Product Image Folder)
  * Product Spec:  one row per specification (Name: Value) of a product
- * plus a Good For column on Product (uses, comma separated, picked from Setting → Good For Options) */
+ * plus Description and Good For columns on Product (uses, comma separated, picked from Setting → Good For Options) */
 export const CONTENT = { img: 'Product Image', spec: 'Product Spec' };
 export const CONTENT_HEADS = {
   'Product Image': ['ID', 'Product ID', 'Kind', 'File ID', 'URL', 'Caption', 'Sort', 'Public'],
   'Product Spec': ['ID', 'Product ID', 'Name', 'Value', 'Sort'],
 };
-export const GOOD_FOR_COL = 'Good For', GOOD_FOR_KEY = 'Good For Options', IMG_FOLDER_KEY = 'Product Image Folder';
+export const DESC_COL = 'Description', GOOD_FOR_COL = 'Good For', GOOD_FOR_KEY = 'Good For Options', IMG_FOLDER_KEY = 'Product Image Folder';
 export const IMG_FOLDER_NAME = 'FTBS Product Images';
 
 /* every page: which nav item it highlights, whether it is behind the admin password, and its loading text */
