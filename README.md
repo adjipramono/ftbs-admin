@@ -8,6 +8,7 @@ so admins never have to open the sheet itself.
 | `index.html` | Sign in + connect the sheet |
 | `dashboard.html` | Net sales, orders, units, gross profit, trend, platforms, top products/customers, low stock |
 | `new.html` | New order: platform, customer (existing or new), several products, voucher, note |
+| `daily.html` | The day's log, filled in every day: **highlight of the day** (free text) and **petty cash** (Spend / Top-up) with the cash in the box; last 14 days at a glance; `?date=2026-12-19` opens a day |
 | `orders.html` | Orders by day/week/month/range, filter by platform, search, Edit links |
 | `edit.html` | Edit or delete one order line (`?id=12`) |
 | `customers.html` | Customer list with order count, spend, last order, WhatsApp button; tap a customer to open their page |
@@ -132,6 +133,15 @@ asked once for Drive the first time they add an image (**Allow Drive access** on
     on a product is added there when you save. Saved on the product as "Daily journaling, Mind refreshment".
     **Edit list** shows a ✕ on each use: deleting one takes it off the list and off every product that has it
     (after a confirmation that says how many products use it). Untick a use to take it off just this product.
+- **Daily log** (Daily page). The first time, **Set up the daily log** adds the tabs **Daily Highlight** (Date, Highlight,
+  Updated At: one row per day) and **Petty Cash** (ID, Date, Type, Description, Amount, Created At). Nothing else changes.
+  - Highlight: free text (up to 3,000 characters, line breaks kept), one per day. Clearing it and saving removes the day's row.
+    If another admin changed the same day meanwhile, the save stops and shows their text; saving again replaces it.
+  - Petty cash: **Spend** is money paid out of the petty cash (bubble wrap, shipping…), **Top-up** is money put in. Amount is always
+    positive. Cash in the box = all top-ups − all spends up to that day, so start with a Top-up of what is in the box.
+  - Spends count in the monthly report as **Petty cash** under OPEX & expenses, in the period they are dated (Report tab column
+    **Petty Cash**); top-ups don't. Petty cash dated in a closed month can't be added, changed or deleted in the app; highlights can.
+    Don't also type petty cash spends into the report's Packaging cost, or they count twice.
 - Columns are matched by **header name**. You can move columns, but don't rename the headers.
 - Delete removes the row from the Order tab. Use the sheet's version history to recover it.
 
@@ -144,7 +154,7 @@ Plain HTML, CSS and native JavaScript modules: no build step, no dependencies.
 js/main.js         entry point of every page: mounts the shared components, checks sign-in
                    (and the admin password), loads the sheet, then runs js/pages/<page>.js
 js/core/           no markup: config (tabs, pages, nav), format, dates, session, auth, sheets (API),
-                   data (reads the tabs), orders and stock (writes), drive (product images),
+                   data (reads the tabs), orders and stock (writes), daily (highlight, petty cash), drive (product images),
                    content (images / specs / uses), page-lock, dom, ui
 js/components/     reusable UI as plain functions: header, footer, shell (overlay, toast, sign-in bar),
                    title-bar, period-picker, segmented, kpi-tiles, bar-list, trend-chart, order-card,

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daily · FTBS Order Admin</title>
+<meta name="theme-color" content="#2A4E2C">
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body data-page="daily">
+<main>
+  <div data-component="title-bar" data-title="Daily" data-actions="refresh"></div>
+  <div id="dSetup" class="hide"></div>
+  <div id="dMain" class="hide">
+    <div class="card period">
+      <div class="pnav">
+        <button class="btn ghost" type="button" aria-label="Previous day" data-action="day-prev">‹</button>
+        <div class="plabel" id="dLabel"></div>
+        <button class="btn ghost" type="button" aria-label="Next day" id="dNext" data-action="day-next">›</button>
+      </div>
+      <div class="dpick"><input id="dDate" type="date" aria-label="Day"><button class="btn ghost sm" type="button" id="dToday" data-action="day-today">Today</button></div>
+    </div>
+    <div class="kpis" id="dKpis"></div>
+
+    <div class="card">
+      <h2>Highlight of the day</h2>
+      <div class="field">
+        <textarea id="dHl" aria-label="Highlight of the day" rows="4" maxlength="3000" placeholder="What happened today? e.g. TikTok live sold 12 TMJ, a reseller asked about bulk prices, restocked bubble wrap"></textarea>
+        <div class="hint" id="dHlInfo"></div></div>
+      <div class="vbtns"><button class="btn ghost sm" type="button" id="btnHlUndo" data-action="hl-undo" disabled>Undo</button>
+        <button class="btn accent sm" type="button" id="btnHlSave" data-action="hl-save" disabled>Save highlight</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Petty cash</h2>
+      <div id="dCashNew"></div>
+      <div id="dCashList"></div>
+      <div class="totals" id="dCashTot"></div>
+      <div class="note">Spend: money paid out of the petty cash (bubble wrap, shipping, parking…). It counts as an expense in that month's report.
+        Top-up: money put into the petty cash; it is not income. Start with a Top-up of what is in the box now, so the balance is right.</div>
+    </div>
+
+    <div class="card">
+      <h2>Last 14 days</h2>
+      <div id="dRecent"></div>
+    </div>
+  </div>
+</main>
+</body>
+</html>

@@ -1,5 +1,5 @@
 /* The app's view of the sheet: loaded once per page (getData) and shared by every module as D. */
-import { T, NEED, REPORT_TAB, PKG, RET_TAB, CONTENT, GOOD_FOR_COL, GOOD_FOR_KEY, DESC_COL } from './config.js';
+import { T, NEED, REPORT_TAB, PKG, RET_TAB, CONTENT, GOOD_FOR_COL, GOOD_FOR_KEY, DESC_COL, DAILY } from './config.js';
 import { num, frac, phoneShow } from './format.js';
 import { toSerial, hmToFrac } from './dates.js';
 import { readTabs, SHEET_IDS } from './sheets.js';
@@ -9,8 +9,9 @@ export let D = null;
 export async function getData() {
   /* the Report tab (closed months) is read too when it exists */
   const hasReport = REPORT_TAB in SHEET_IDS, hasPkg = Object.values(PKG).every(n => n in SHEET_IDS), hasRet = RET_TAB in SHEET_IDS;
-  const hasContent = Object.values(CONTENT).every(n => n in SHEET_IDS);
-  const DB = await readTabs(Object.values(T).concat(hasReport ? [REPORT_TAB] : [], hasPkg ? Object.values(PKG) : [], hasRet ? [RET_TAB] : [], hasContent ? Object.values(CONTENT) : []));
+  const hasContent = Object.values(CONTENT).every(n => n in SHEET_IDS), hasDaily = Object.values(DAILY).every(n => n in SHEET_IDS);
+  const DB = await readTabs(Object.values(T).concat(hasReport ? [REPORT_TAB] : [], hasPkg ? Object.values(PKG) : [], hasRet ? [RET_TAB] : [],
+    hasContent ? Object.values(CONTENT) : [], hasDaily ? Object.values(DAILY) : []));
   const miss = [];
   Object.keys(NEED).forEach(t => NEED[t].forEach(h => { if (!DB[t].has(h)) miss.push(`${t} → ${h}`); }));
   if (miss.length) throw new Error('Missing columns (check the header text): ' + miss.join(', '));
@@ -98,7 +99,12 @@ export async function getData() {
   Object.values(specs).forEach(l => l.sort((a, b) => (sortOf(a) - sortOf(b)) || (a.row - b.row)));
   /* the uses to pick from: Setting → Good For Options, plus any a product already has */
   const goodForOptions = [...new Set(splitList(settings[GOOD_FOR_KEY]).concat(products.flatMap(p => p.goodFor || [])))];
-  D = { images, specs, hasContent, goodForOptions, contentTabs: hasContent ? { img: DB[CONTENT.img], spec: DB[CONTENT.spec] } : null,
+  /* daily log: one highlight per day (by date serial) and the petty cash movements (Spend / Top-up, amount always positive) */
+  const highlights = {};
+  if (hasDaily) DB[DAILY.hl].rows.forEach(r => { const d = toSerial(r.Date); if (d != null) highlights[d] = { row: r._row, text: String(r.Highlight == null ? '' : r.Highlight) }; });
+  const cash = hasDaily ? DB[DAILY.cash].rows.map(r => ({ row: r._row, id: r.ID, date: toSerial(r.Date), type: /top/i.test(String(r.Type)) ? 'Top-up' : 'Spend',
+    desc: String(r.Description == null ? '' : r.Description).trim(), amount: Math.abs(num(r.Amount)) })) : [];
+  D = { hasDaily, highlights, cash, images, specs, hasContent, goodForOptions, contentTabs: hasContent ? { img: DB[CONTENT.img], spec: DB[CONTENT.spec] } : null,
     platforms, products, prices, vouchers, customers, orders, pById, cById, settings, report: hasReport ? DB[REPORT_TAB] : null,
     prodCols: DB[T.prod].headers, returns, hasRet, retTab: hasRet ? DB[RET_TAB] : null, packages, pkgPrices, hasPkg, pkgById: Object.fromEntries(packages.map(k => [k.id, k])) };
   return D;

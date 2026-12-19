@@ -45,12 +45,21 @@ export const CONTENT_HEADS = {
 };
 export const DESC_COL = 'Description', GOOD_FOR_COL = 'Good For', GOOD_FOR_KEY = 'Good For Options', IMG_FOLDER_KEY = 'Product Image Folder';
 export const IMG_FOLDER_NAME = 'FTBS Product Images';
+/* optional daily log tabs (made by "Set up the daily log" on the Daily page):
+ * Daily Highlight: one row per day, free text
+ * Petty Cash:      one row per cash movement, Type Spend (an expense in the monthly report) or Top-up (cash put in) */
+export const DAILY = { hl: 'Daily Highlight', cash: 'Petty Cash' };
+export const DAILY_HEADS = {
+  'Daily Highlight': ['Date', 'Highlight', 'Updated At'],
+  'Petty Cash': ['ID', 'Date', 'Type', 'Description', 'Amount', 'Created At'],
+};
 
 /* every page: which nav item it highlights, whether it is behind the admin password, and its loading text */
 export const PAGES = {
   index: { auth: false },
   dashboard: { nav: 'dashboard' },
   new: { nav: 'new' },
+  daily: { nav: 'daily' },
   orders: { nav: 'orders' },
   edit: { nav: 'orders', loading: 'Opening order…' },
   returns: { nav: 'returns' },
@@ -63,6 +72,6 @@ export const PAGES = {
   settings: { nav: 'settings', locked: true },
   report: { nav: 'report', locked: true, loading: 'Preparing the report…' },
 };
-export const NAV = [['dashboard', 'Dashboard'], ['new', 'New order'], ['orders', 'Orders'], ['returns', 'Returns'], ['customers', 'Customers']];
+export const NAV = [['dashboard', 'Dashboard'], ['new', 'New order'], ['daily', 'Daily'], ['orders', 'Orders'], ['returns', 'Returns'], ['customers', 'Customers']];
 /* password-locked pages, grouped under the Admin menu */
 export const ADMIN_NAV = [['products', 'Products'], ['packages', 'Packages'], ['vouchers', 'Vouchers'], ['report', 'Reports'], ['settings', 'Settings']];

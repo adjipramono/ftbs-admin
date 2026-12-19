@@ -51,12 +51,12 @@ export function closedPeriods(reportTab) {
 /* the closed period containing this day, or null */
 export const closedFor = (serial, list = closedPeriods(D && D.report)) =>
   serial == null ? null : list.find(p => serial >= p.f && serial <= p.t) || null;
-/* throws when a change would touch a closed month (dates: the order dates involved) */
-export function assertOpen(dates, reportTab) {
+/* throws when a change would touch a closed month (dates: the order dates involved; what: what is being changed) */
+export function assertOpen(dates, reportTab, what = 'orders') {
   const list = closedPeriods(reportTab);
   dates.forEach(d => {
     const p = closedFor(d, list);
-    if (p) throw new Error(`${keyLabel(p.key)} (${rangeLabel(p)}) is closed on the Reports page, so its orders can't be added, changed or deleted here.`);
+    if (p) throw new Error(`${keyLabel(p.key)} (${rangeLabel(p)}) is closed on the Reports page, so its ${what} can't be added, changed or deleted here.`);
   });
 }
 /* the Report tab row for month k, if any */

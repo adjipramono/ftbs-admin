@@ -1,0 +1,37 @@
+/* Daily page: day picker, highlight, petty cash rows and form, last 14 days */
+.dpick { display: flex; gap: 8px; align-items: center; }
+.dpick input { flex: 1; }
+.muted { color: var(--muted); font-weight: 500; }
+
+/* petty cash form: type, then description · amount · add on one line (stacked on phones) */
+.cashedit .seg { margin-bottom: 8px; }
+.cgrid { display: grid; grid-template-columns: minmax(0, 1fr) 150px auto; gap: 8px; }
+.cgrid2 { margin-top: 8px; max-width: 220px; }
+.cgrid2 .field { margin-bottom: 0; }
+.cashlock { margin: 0 0 8px; }
+#dCashNew + #dCashList { margin-top: 12px; }
+
+.cashrow { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.cashrow.editing { display: block; }
+.cashrow .cdesc { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cashrow .cdesc small { color: var(--muted); font: 700 12px var(--type); }
+.cashrow .camt { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cashrow .camt.out { color: var(--red); }
+.cashrow .camt.in { color: var(--green); }
+.cashrow .cbtns { display: flex; gap: 6px; }
+#dCashTot { margin-top: 8px; }
+
+/* last 14 days */
+.dayrow.on { background: var(--green-soft); }
+.dayrow .dwhen { flex: none; width: 52px; text-align: center; line-height: 1.1; }
+.dayrow .dwhen b { display: block; font: 400 26px/1 var(--display); }
+.dayrow .dwhen small { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+.dayrow .info b.muted { font-weight: 500; }
+
+@media (max-width: 640px) {
+  .cgrid { grid-template-columns: minmax(0, 1fr) 120px; }
+  .cgrid .btn { grid-column: 1 / -1; }
+  .cashrow { flex-wrap: wrap; }
+  .cashrow .cdesc { flex-basis: calc(100% - 90px); }
+  .cashrow .cbtns { margin-left: auto; }
+}
