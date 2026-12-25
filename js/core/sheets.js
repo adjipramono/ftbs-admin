@@ -146,7 +146,7 @@ export function copyFormulaReqs(tab, src, dst, headers) {
     destination: { sheetId: sid, startRowIndex: r - 1, endRowIndex: r, startColumnIndex: c, endColumnIndex: c + 1 } } }; }));
 }
 /* formula columns of a tab the app doesn't write itself, copied from its last filled row into new rows:
- * keeps per-row formulas (Status, SKU, Price After Margin, …) going below the end of a Sheets Table */
+ * keeps per-row formulas (Status, SKU, Price After Overhead, …) going below the end of a Sheets Table */
 export async function formulaFill(tab, newRows, written) {
   const src = tab.rows.filter(x => !newRows.includes(x._row)).reduce((m, x) => Math.max(m, x._row), 0);
   if (!src || !newRows.length) return [];

@@ -179,7 +179,7 @@ function renderEditor() {
       <div class="field"><label for="reRefund">Refund to the buyer (Rp)</label><input id="reRefund" data-f="refund" type="text" inputmode="numeric" value="${esc(d.refund)}"></div>
       <div class="field"><label for="reCut">Fee the platform returned (Rp)</label><input id="reCut" data-f="cutBack" type="text" inputmode="numeric" value="${esc(d.cutBack)}"></div>
     </div>
-    <div class="hint">${d.auto ? 'Suggested from what the buyer paid' + (k && d.prodId !== '' ? ' (this product’s share of the package by COGS)' : '') + ' and the order’s fee rate. Type the amounts the platform actually settled.'
+    <div class="hint">${d.auto ? 'Suggested from what the buyer paid' + (k && d.prodId !== '' ? ' (this product’s share of the package by unit cost)' : '') + ' and the order’s fee rate. Type the amounts the platform actually settled.'
       : `Typed by hand. <a href="#" data-action="ret-suggest">Use the suggestion</a>`}</div>` : ''}
     <div class="grid keep">
       <div class="field"><label for="reShip">Shipping you paid (Rp)</label><input id="reShip" data-f="ship" type="text" inputmode="numeric" value="${esc(d.ship)}" placeholder="0 if the customer paid"></div>

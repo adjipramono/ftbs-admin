@@ -37,13 +37,16 @@ export function retDeltas(m, o, r, itemsTab, undo) {
 /* money and COGS of returns, counted the way the monthly report does (each return in the period it is dated):
  *   refund / cutBack   only for refunds: money back to the buyer, platform fee handed back
  *   ship               return shipping, taken off the platform payout
- *   cogs               a restocked refund undoes the sale's COGS (−), a written-off replacement adds the unit sent (+) */
-export const retCogs = r => !r.order ? 0
-  : -stockSign(r) * retParts(r.order, r).reduce((a, x) => a + x.qty * ((D.pById[x.prodId] || {}).cogs || 0), 0);
-export const retMoney = r => ({ refund: r.resolution === 'Refund' ? r.refund : 0, cutBack: r.resolution === 'Refund' ? r.cutBack : 0, ship: r.ship, cogs: retCogs(r) });
+ *   cogs               a restocked refund undoes the sale's cost (−), a written-off replacement adds the unit sent (+);
+ *                      the cost of a unit is its COGS, or its Collab Fee for a collab product
+ *   fee                the collab fee part of cogs */
+const retCost = (r, of) => !r.order ? 0 : -stockSign(r) * retParts(r.order, r).reduce((a, x) => a + x.qty * of(D.pById[x.prodId]), 0);
+export const retCogs = r => retCost(r, p => (p || {}).cost || 0);
+export const retFee = r => retCost(r, p => p && p.collab ? p.cost : 0);
+export const retMoney = r => ({ refund: r.resolution === 'Refund' ? r.refund : 0, cutBack: r.resolution === 'Refund' ? r.cutBack : 0, ship: r.ship, cogs: retCogs(r), fee: retFee(r) });
 export function retTotals(rets) {
-  const t = { n: rets.length, refund: 0, cutBack: 0, ship: 0, cogs: 0 };
-  rets.forEach(r => { const m = retMoney(r); t.refund += m.refund; t.cutBack += m.cutBack; t.ship += m.ship; t.cogs += m.cogs; });
+  const t = { n: rets.length, refund: 0, cutBack: 0, ship: 0, cogs: 0, fee: 0 };
+  rets.forEach(r => { const m = retMoney(r); t.refund += m.refund; t.cutBack += m.cutBack; t.ship += m.ship; t.cogs += m.cogs; t.fee += m.fee; });
   return t;
 }
 
@@ -60,13 +63,13 @@ export function returnable(o, prodId, rets) {
 }
 
 /* suggested refund for qty units: what the buyer paid for them (after discount). One product of a package
- * gets its share of the package price by COGS (equal shares when COGS is missing). */
+ * gets its share of the package price by unit cost (equal shares when a cost is missing). */
 export function suggestRefund(o, prodId, qty) {
   const each = o.qty ? o.after / o.qty : 0;
   if (!o.isPkg || prodId === '' || prodId == null) return Math.round(each * qty);
   const items = (D.pkgById[o.pkgId] || {}).items || [], it = items.find(i => same(i.prodId, prodId));
   if (!it) return 0;
-  const cogs = p => (D.pById[p] || {}).cogs || 0, tot = items.reduce((a, i) => a + i.qty * cogs(i.prodId), 0);
+  const cogs = p => (D.pById[p] || {}).cost || 0, tot = items.reduce((a, i) => a + i.qty * cogs(i.prodId), 0);
   const unitShare = tot > 0 ? cogs(prodId) / tot : 1 / items.reduce((a, i) => a + i.qty, 0);
   return Math.round(each * unitShare * qty);
 }

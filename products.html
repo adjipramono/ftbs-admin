@@ -24,8 +24,13 @@
     </div>
     <div class="grid keep hide" data-col="Target Margin" style="margin-top:12px">
       <div class="field"><label for="npMargin">Target margin %</label><input id="npMargin" type="number" inputmode="decimal" min="0" max="99" step="any" placeholder="e.g. 30"></div>
+      <div class="field hide" id="npFeeBox"><label for="npFee">Collab fee per unit (Rp)</label><input id="npFee" type="text" inputmode="numeric" placeholder="e.g. 82.911" autocomplete="off"></div>
     </div>
-    <div class="hint" id="npHint">The SKU and the prices are filled in by the sheet’s formulas (from COGS, target margin, overhead and each platform’s fee). After adding, the product page opens.</div>
+    <div class="grid keep hide" id="npOvh" style="margin-top:12px">
+      <div class="field"><label for="npPcs">Target pcs / month</label><input id="npPcs" type="number" inputmode="numeric" min="1" step="1"></div>
+      <div class="field"><label for="npShare">Overhead share %</label><input id="npShare" type="number" inputmode="decimal" min="0" max="100" step="any"></div>
+    </div>
+    <div class="hint" id="npHint">The SKU and the prices are filled in by the sheet’s formulas: (unit cost + overhead per piece) ÷ (1 − target margin) ÷ (1 − each platform’s fee), ending in 900. A collab product’s unit cost is its collab fee (the partner pays production). After adding, the product page opens.</div>
     <div class="vbtns"><button class="btn ghost sm" type="button" data-action="product-cancel">Cancel</button>
       <button class="btn accent sm" type="button" id="btnNewProd" data-action="product-add">Add product</button></div>
   </div>

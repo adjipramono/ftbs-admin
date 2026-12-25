@@ -1,15 +1,18 @@
 /* packages.html: list, add, edit, activate/deactivate and delete packages (bundles of products).
  * A package is a Package row (Name, Target Margin, Status; COGS and prices are the sheet's formulas),
  * its contents in Product Package (Product ID × Qty) and one Package Pricing row per platform.
- * Prices are never typed here: they follow from the contents, the Target Margin and Settings. */
-import { PKG, FMT } from '../core/config.js';
+ * Prices are never typed here: they follow from the contents, the Target Margin and Settings (see pricing.js):
+ * COGS = Σ qty × each product's unit cost (a collab product: its collab fee), overhead = the products' overhead per
+ * piece averaged by qty, price = ROUND((COGS + overhead) ÷ (1 − margin) ÷ (1 − fee), −3) − 100. */
+import { T, PKG, FMT } from '../core/config.js';
 import { $, actions } from '../core/dom.js';
 import { esc, rp, num, pct, txt, plural, same, frac } from '../core/format.js';
 import { kpiTiles } from '../components/kpi-tiles.js';
 import { D, getData } from '../core/data.js';
 import { readTabs, rowWrite, fmtReq, commit, api, readFormula, SHEET_IDS } from '../core/sheets.js';
 import { busy, toast } from '../core/ui.js';
-import { pkgCalc, separatePrice, canMake, contentsLabel, OVERHEAD_KEY, MONTHLY_QTY_KEY } from '../core/packages.js';
+import { separatePrice, canMake, contentsLabel } from '../core/packages.js';
+import { pkgCalc, overheadCost, packageFormulas, priceFormula as newPriceFormula, OVERHEAD_KEY } from '../core/pricing.js';
 
 /* KS.edit: null, 'new' or a package id; KS.draft: { name, margin (%), status, items: [{ prodId, qty }] } */
 const KS = { edit: null, draft: null, filter: 'all', q: '' };
@@ -67,12 +70,11 @@ export function render() {
     return;
   }
   const act = D.packages.filter(k => k.active).length;
-  const perSale = num(D.settings[MONTHLY_QTY_KEY]) ? num(D.settings[OVERHEAD_KEY]) / num(D.settings[MONTHLY_QTY_KEY]) : 0;
   $('kKpis').innerHTML = kpiTiles([
     ['Active packages', act, `<span class="d">of ${D.packages.length} in the sheet</span>`],
     ['Packages sold', D.packages.reduce((a, k) => a + soldQty(k.id), 0), '<span class="d">all time</span>'],
     ['Net sales', rp(D.orders.filter(o => o.isPkg).reduce((a, o) => a + o.after, 0)), '<span class="d">from packages, all time</span>'],
-    ['Overhead per sale', rp(perSale), '<span class="d">split over a package’s items</span>'],
+    ['Overhead per month', rp(overheadCost()), `<span class="d">“${OVERHEAD_KEY}” in Settings, shared by each product’s target pcs and share</span>`],
   ]);
   renderList();
   $('kNewBox').innerHTML = KS.edit === 'new' ? editorHtml() : '';
@@ -91,12 +93,12 @@ function card(k) {
       <td class="n">${sep != null ? rp(sep) : '—'}</td><td class="n">${v != null && sep ? (sep > v ? `<span class="pksave">saves ${rp(sep - v)}</span>` : sep < v ? `<span class="pkmore">${rp(v - sep)} more</span>` : 'same') : '—'}</td></tr>`; }).join('');
   return `<div class="card pkg${k.active ? '' : ' off'}" id="k${esc(k.id)}">
     <div class="pkh"><b class="pknm">${esc(k.name)}</b><span class="pill${k.active ? ' ok' : ''}">${esc(k.status || 'No status')}</span>
-      <span class="pkid">#${esc(k.id)}</span><span class="pkcogs"><small>COGS</small>${rp(k.cogs)}</span></div>
+      <span class="pkid">#${esc(k.id)}</span><span class="pkcogs"><small>Cost</small>${rp(k.cogs)}</span></div>
     <div class="pkitems">${k.items.length ? k.items.map(i => { const p = D.pById[i.prodId];
-      return `<a class="pkitem" href="product.html?id=${encodeURIComponent(i.prodId)}"><b>${num(i.qty)}×</b> ${esc(p ? p.name : 'Product #' + i.prodId)}${p ? `<small>${rp(p.cogs)} · stock ${p.stock}</small>` : '<small class="neg">not in the Product tab</small>'}</a>`; }).join('')
+      return `<a class="pkitem" href="product.html?id=${encodeURIComponent(i.prodId)}"><b>${num(i.qty)}×</b> ${esc(p ? p.name : 'Product #' + i.prodId)}${p ? `<small>${p.collab ? 'collab fee ' : ''}${rp(p.cost)} · stock ${p.stock}</small>` : '<small class="neg">not in the Product tab</small>'}</a>`; }).join('')
       : '<span class="pill low">No products inside</span>'}</div>
-    <div class="vstats"><span>Target margin <b>${pct(k.margin)}</b></span><span>Price after margin <b>${rp(k.pam)}</b></span>
-      <span>Price after overhead <b>${rp(k.pao)}</b></span>
+    <div class="vstats"><span>Target margin <b>${pct(k.margin)}</b></span>
+      <span>Price before platform fee <b>${rp(k.pao)}</b></span>
       <span>Can make <b>${mk.n}</b>${mk.by && k.items.length > 1 ? ` (limited by ${esc(mk.by.name)})` : ''}</span><span>Sold <b>${n}</b></span></div>
     <div class="ptable"><table class="pkprice"><tr><th>Platform</th><th class="n">Package price</th><th class="n">Bought separately</th><th class="n">For the customer</th></tr>${prices}</table></div>
     ${editing ? '<div id="kEditor"></div>' : `<div class="vbtns">
@@ -138,7 +140,7 @@ function renderEditor() {
       <button class="x" type="button" data-action="pkg-item-remove" data-i="${i}" aria-label="Remove">×</button></div>`).join('')}</div>
     <button class="btn ghost sm" type="button" data-action="pkg-item-add" style="margin-top:8px">+ Add a product</button>
     <div class="totals" id="kePreview" style="margin-top:12px"></div>
-    <div class="hint">Prices come from the sheet’s formulas: contents, target margin, overhead and each platform’s fee. This preview uses the same formulas.</div>
+    <div class="hint">Prices come from the sheet’s formulas: contents, target margin, overhead and each platform’s fee, ending in 900. This preview uses the same formulas.</div>
     <div class="vbtns"><button class="btn ghost sm" type="button" data-action="pkg-cancel">Cancel</button>
       <button class="btn accent sm" type="button" id="btnPkgSave" data-action="pkg-save">${KS.edit === 'new' ? 'Add package' : 'Save package'}</button></div></div>`;
   renderPreview();
@@ -149,10 +151,9 @@ function renderPreview() {
   const items = draftItems(), m = num(KS.draft.margin) / 100;
   if (!items.length) { box.innerHTML = '<div class="empty">Pick at least one product to see the price.</div>'; return; }
   const c = pkgCalc(items, m), mk = canMake(items);
-  box.innerHTML = `<div class="r"><span>COGS<small>${esc(contentsLabel(items))}</small></span><span>${rp(c.cogs)}</span></div>
-    <div class="r"><span>Price after margin<small>COGS ÷ (1 − ${pct(m)})</small></span><span>${rp(c.pam)}</span></div>
-    <div class="r"><span>Overhead share<small>overhead per sale ÷ ${plural(c.units, 'item')}</small></span><span>+${rp(c.overhead)}</span></div>
-    <div class="r big"><span>Price after overhead</span><span>${rp(c.pao)}</span></div>
+  box.innerHTML = `<div class="r"><span>Cost<small>${esc(contentsLabel(items))} · COGS, or the collab fee of a collab product</small></span><span>${rp(c.cost)}</span></div>
+    <div class="r"><span>Overhead<small>the products’ overhead per piece, averaged over ${plural(c.units, 'item')}</small></span><span>+${rp(c.ovh)}</span></div>
+    <div class="r big"><span>Price before platform fee<small>(cost + overhead) ÷ (1 − ${pct(m)})</small></span><span>${c.base ? rp(c.base) : '—'}</span></div>
     ${D.platforms.map(p => { const sep = separatePrice(items, p.name), v = c.prices[p.name];
       return `<div class="r"><span>${esc(p.name)} <small>fee ${pct(p.cut)}${sep != null && v ? ` · separately ${rp(sep)}${sep > v ? ', saves ' + rp(sep - v) : ''}` : ''}</small></span><span><b>${v ? rp(v) : '—'}</b></span></div>`; }).join('')}
     <div class="r"><span>Can make now</span><span>${mk.n}${mk.by && items.length > 1 ? ` <small>(limited by ${esc(mk.by.name)})</small>` : ''}</span></div>`;
@@ -183,7 +184,9 @@ async function save() {
   let v; try { v = validate(); } catch (e) { return toast(e.message, true); }
   $('btnPkgSave').disabled = true; busy(true, KS.edit === 'new' ? 'Adding package…' : 'Saving package…');
   try {
-    const t = await readPkgTabs(), P = t[PKG.pkg], I = t[PKG.items], R = t[PKG.price];
+    const t = await readTabs(Object.values(PKG).concat([T.prod])), P = t[PKG.pkg], I = t[PKG.items], R = t[PKG.price];
+    /* once pricing is set up the app writes the formulas itself; before that they are copied as before */
+    const own = D.hasPricing;
     const writes = [], reqs = [], fmts = [];
     let id = KS.edit, row;
     if (id === 'new') {
@@ -195,15 +198,17 @@ async function save() {
       /* the formula columns: copied from a package row that has them (or written when this is the first package) */
       const src = P.rows.find(r => r._row !== row);
       const fcols = ['COGS', 'Price After Margin', 'Price After Overhead'].filter(h => P.has(h));
-      if (src && await readFormula(P, 'COGS', src._row)) reqs.push(...copyCells(PKG.pkg, src._row, row, fcols.map(h => P.col(h))));
+      if (own) Object.entries(packageFormulas(P, I, t[T.prod], row)).forEach(([h, f]) => writes.push(rowWrite(P, row, { [h]: f })));
+      else if (src && await readFormula(P, 'COGS', src._row)) reqs.push(...copyCells(PKG.pkg, src._row, row, fcols.map(h => P.col(h))));
       else writes.push(firstPackageFormulas(P, row));
       /* one price row per platform, its Price formula copied from an existing price row */
       const pr = R.free(D.platforms.length), psrc = R.rows.find(r => r._row);
-      const hasF = psrc ? await readFormula(R, 'Price', psrc._row) : '';
+      const hasF = !own && psrc ? await readFormula(R, 'Price', psrc._row) : '';
       D.platforms.forEach((p, i) => {
         writes.push(rowWrite(R, pr[i], { 'ID': R.nextId(), 'Package ID': id, 'Platform': txt(p.name), 'Status': txt('Active') }));
         fmts.push(fmtReq(R, pr[i], 'Price', FMT.rp));
-        if (hasF) reqs.push(...copyCells(PKG.price, psrc._row, pr[i], [R.col('Price')]));
+        if (own) writes.push(rowWrite(R, pr[i], { 'Price': newPriceFormula(R, pr[i], P, 'Package ID') }));
+        else if (hasF) reqs.push(...copyCells(PKG.price, psrc._row, pr[i], [R.col('Price')]));
         else writes.push({ range: `'${PKG.price}'!${R.L('Price')}${pr[i]}`, values: [[priceFormula(R, pr[i])]] });
       });
     } else {
@@ -234,7 +239,7 @@ async function save() {
     KS.edit = null; KS.draft = null;
     await getData(); render();
     const k = D.packages.find(p => same(p.id, id));
-    toast(`${isNew ? 'Added' : 'Saved'} ${v.name}.${k ? ` COGS ${rp(k.cogs)}, price after overhead ${rp(k.pao)}.` : ''}`);
+    toast(`${isNew ? 'Added' : 'Saved'} ${v.name}.${k ? ` Cost ${rp(k.cogs)}, price before platform fee ${rp(k.pao)}.` : ''}`);
     const el = $('k' + id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) { if (!e.auth) toast(e.message, true); const b = $('btnPkgSave'); if (b) b.disabled = false; }
   finally { busy(false); }

@@ -1,7 +1,8 @@
 /* dashboard.html: figures for a period, sales trend, top products / customers, platforms, low stock, latest orders.
  * Returns count like in the monthly report: in the period they are dated, whatever day the order was.
  * Net sales and every sales figure are after refunds; Received is the payout (fees back added, return shipping taken off);
- * Gross profit = net sales − fees + fees back − COGS (± COGS from returns), the report's gross profit. */
+ * Gross profit = net sales − fees + fees back − cost (± cost from returns), the report's gross profit; the cost of a unit is
+ * its COGS, or its Collab Fee for a collab product (shown apart as "Collab fees"). */
 import { LOW_STOCK } from '../core/config.js';
 import { $, onResize } from '../core/dom.js';
 import { esc, rp, plural, initials } from '../core/format.js';
@@ -18,10 +19,10 @@ let picker, itemBy = 'rev';
 
 function stats(f, t) {
   const L = D.orders.filter(o => inRange(o, f, t));
-  const s = { lines: L, gross: 0, disc: 0, net: 0, cut: 0, units: 0, cogs: 0 };
-  L.forEach(o => { s.gross += o.total; s.disc += o.disc; s.net += o.after; s.cut += o.cut; s.units += o.units; s.cogs += o.cogs; });
+  const s = { lines: L, gross: 0, disc: 0, net: 0, cut: 0, units: 0, cogs: 0, fee: 0 };
+  L.forEach(o => { s.gross += o.total; s.disc += o.disc; s.net += o.after; s.cut += o.cut; s.units += o.units; s.cogs += o.cogs; s.fee += o.fee; });
   s.rets = (D.returns || []).filter(r => inRange(r, f, t)); s.ret = retTotals(s.rets);
-  s.net -= s.ret.refund; s.cogs += s.ret.cogs;
+  s.net -= s.ret.refund; s.cogs += s.ret.cogs; s.fee += s.ret.fee;
   s.received = s.net - s.cut + s.ret.cutBack - s.ret.ship; s.profit = s.net - s.cut + s.ret.cutBack - s.cogs; s.orders = groupOrders(L).length;
   return s;
 }
@@ -61,7 +62,7 @@ export function render() {
     ${R.refund ? `<span><a href="returns.html">Refunds</a> <b>−${rp(R.refund)}</b></span>` : ''}
     <span>Platform fees <b>−${rp(s.cut)}</b></span>${R.cutBack ? `<span>Fees back <b>+${rp(R.cutBack)}</b></span>` : ''}
     ${R.ship ? `<span>Return shipping <b>−${rp(R.ship)}</b></span>` : ''}
-    <span>Received <b>${rp(s.received)}</b></span><span>COGS <b>−${rp(s.cogs)}</b></span>
+    <span>Received <b>${rp(s.received)}</b></span><span>COGS <b>−${rp(s.cogs - s.fee)}</b></span>${s.fee ? `<span>Collab fees <b>−${rp(s.fee)}</b></span>` : ''}
     ${R.n ? `<span><a href="returns.html">${plural(R.n, 'return')}</a></span>` : ''}`;
 
   const B = buckets(P, s.lines, s.rets), day = picker.mode === 'day';

@@ -30,10 +30,10 @@ export function render() {
   if (!c) { $('cuBody').innerHTML = `<div class="card empty">Customer #${esc(id)} is not in the sheet.</div>`; return; }
   document.title = `${c.name} · FTBS Order Admin`;
   const G = groupOrders(D.orders.filter(o => same(o.custId, c.id))), lines = G.flatMap(g => g.lines), n = G.length;
-  const s = { spent: 0, gross: 0, disc: 0, cut: 0, units: 0, cogs: 0 };
-  lines.forEach(o => { s.spent += o.after; s.gross += o.total; s.disc += o.disc; s.cut += o.cut; s.units += o.units; s.cogs += o.cogs; });
+  const s = { spent: 0, gross: 0, disc: 0, cut: 0, units: 0, cogs: 0, fee: 0 };
+  lines.forEach(o => { s.spent += o.after; s.gross += o.total; s.disc += o.disc; s.cut += o.cut; s.units += o.units; s.cogs += o.cogs; s.fee += o.fee; });
   const rets = lines.flatMap(o => o.returns || []), R = retTotals(rets);
-  s.spent -= R.refund; s.cogs += R.cogs;
+  s.spent -= R.refund; s.cogs += R.cogs; s.fee += R.fee;
   const received = s.spent - s.cut + R.cutBack - R.ship, profit = s.spent - s.cut + R.cutBack - s.cogs;
   const first = n ? G[n - 1].date : null, last = n ? G[0].date : null;
   const since = last != null ? todayS() - last : null;
@@ -61,7 +61,7 @@ export function render() {
     ${avgGap != null ? `<span>Orders every <b>~${plural(avgGap, 'day')}</b></span>` : ''}
     <span>Discounts <b>−${rp(s.disc)}</b></span>${R.refund ? `<span>Refunds <b>−${rp(R.refund)}</b></span>` : ''}
     <span>Platform fees <b>−${rp(s.cut)}</b></span>${R.cutBack ? `<span>Fees back <b>+${rp(R.cutBack)}</b></span>` : ''}
-    ${R.ship ? `<span>Return shipping <b>−${rp(R.ship)}</b></span>` : ''}<span>COGS <b>−${rp(s.cogs)}</b></span>
+    ${R.ship ? `<span>Return shipping <b>−${rp(R.ship)}</b></span>` : ''}<span>COGS <b>−${rp(s.cogs - s.fee)}</b></span>${s.fee ? `<span>Collab fees <b>−${rp(s.fee)}</b></span>` : ''}
     ${R.n ? `<span><a href="returns.html?q=${encodeURIComponent(c.name)}">${plural(R.n, 'return')}</a></span>` : ''}` : '';
 
   /* spending by month, from the first order (at most the last 24 months) to this month */

@@ -13,11 +13,11 @@ so admins never have to open the sheet itself.
 | `edit.html` | Edit or delete one order line (`?id=12`) |
 | `customers.html` | Customer list with order count, spend, last order, WhatsApp button; tap a customer to open their page |
 | `customer.html` | One customer (`?id=12`): spend, orders, average order, profit, monthly chart, favourite products, platforms, vouchers, and their full transaction log |
-| `products.html` | Stock, COGS and the price per platform; tap a product to open it; **+ Add product** (name, category, type, COGS, starting stock, target margin); SKU, Price After Margin / Overhead and its Product Pricing rows (one per platform) get the sheet's formulas |
-| `product.html` | One product (`?id=3`). **Sales & pricing**: edit category, type, stock, COGS per unit and Target Margin; each platform's price (the sheet's formula by default, or a price set for that platform), with what you receive and the profit (fee from Settings, voucher and fee simulation, break-even). **Content** (`#content`): hero image, detail images with captions, description, specification (Size: A5, Paper: 100gsm…) and what it is good for |
+| `products.html` | Stock, unit cost (COGS, or the collab fee of a collab product) and the price per platform; tap a product to open it; **+ Add product** (name, category, type, COGS, starting stock, target margin; collab fee, target pcs and overhead share once pricing is set up); SKU, Price After Margin / Overhead and its Product Pricing rows (one per platform) get the sheet's formulas |
+| `product.html` | One product (`?id=3`). **Sales & pricing**: edit category, type, stock and COGS per unit, and in the **Pricing** card the product's own target margin, collab fee (collab products), target pcs / month and overhead share (one Save); each platform's price (the sheet's formula by default, or a price set for that platform), with net, GP / GPM, NP / NPM and how much cheaper it is than Shopee (fee from Settings, voucher and fee simulation, break-even). **Content** (`#content`): hero image, detail images with captions, description, specification (Size: A5, Paper: 100gsm…) and what it is good for |
 | `settings.html` | View and edit every row of the **Setting** tab (Value column), add new settings |
 | `report.html` | Monthly report (Admin, password): Top Line, what to withdraw from each platform, Mid Line, OPEX & expenses, Production (typed in), Net Profit; **Compile & close** saves the month to the **Report** tab and locks its orders |
-| `packages.html` | Packages (Admin, password): each package's contents, COGS, prices per platform compared with buying the products separately, how many the stock can make and how many were sold; add, edit (name, target margin, status, products × qty), activate/deactivate, delete (only if never sold) |
+| `packages.html` | Packages (Admin, password): each package's contents, cost, prices per platform compared with buying the products separately, how many the stock can make and how many were sold; add, edit (name, target margin, status, products × qty), activate/deactivate, delete (only if never sold) |
 | `returns.html` | Returns (refunds and replacements) in a period: totals (refunded, fees back, shipping paid, net cost), search, record / edit / delete a return; `?order=12` opens the form for order line #12 (also from **Record a return** on the edit page) |
 | `vouchers.html` | Voucher list with usage (orders, customers, discount given, sales); edit type, value and status, activate/deactivate, add new |
 
@@ -68,42 +68,66 @@ asked once for Drive the first time they add an image (**Allow Drive access** on
   Editing a line puts the old Qty back and takes the new Qty out (also when the product is changed);
   deleting a line puts its Qty back. Orders saved before this feature did not change stock.
   Stock can also be set by hand on the product page.
-- **Product prices** are by default the Product Pricing formula
-  (COGS ÷ (1 − Target Margin) + Overhead Cost ÷ Monthly Qty Sold, ÷ (1 − platform cut), rounded up to Rp1,000).
-  On the product page you change COGS or Target Margin; while one is typed and not saved, each formula platform shows the
-  price the formula will give, and after saving the sheet recalculates it.
+- **Product prices** are by default the Product Pricing formula, the same for every product (from the pricing sheets'
+  "MMI Calculator" and "Internal" tabs):
+  - **Unit cost** = **Collab Fee** for a product whose Type is **Collab** (the partner pays production in full; the fee is
+    what you pay them per unit sold), **COGS** for any other product.
+  - **Overhead per piece** = Setting → **Overhead Cost** ÷ the product's **Target Pcs** × its **Overhead Share**.
+  - **Price After Overhead** (Product tab) = (unit cost + overhead per piece) ÷ (1 − Target Margin): the price before the platform fee.
+  - **Price** on a platform = ROUND(Price After Overhead ÷ (1 − platform cut), −3) − 100, so prices end in 900.
+  - On each platform card: Net = price × (1 − cut), GP = Net − unit cost, NP = GP − overhead per piece, GPM / NPM over Net.
+
+  **Set up pricing** (a card on any product page, once):
+  - removes what only the old formula used: **Price After Margin** (Product and Package) and the **Monthly Qty Sold**
+    row of Setting;
+  - adds **Collab Fee**, **Target Pcs** and **Overhead Share** inside the Product table, just before Price After Overhead,
+    and fills Target Pcs / Overhead Share where empty (120 pcs and 80% for collab products, 90 pcs and 40% for the
+    others; new products start with the same defaults); adds an Overhead Cost row to Setting if there is none;
+  - rewrites every formula cell of Product → Price After Overhead, Package → COGS / Price After Overhead and the Price
+    column of Product Pricing / Package Pricing, rows prepared below the data included. Prices typed in (plain numbers)
+    are kept. Product values are looked up by ID (not by column number), so the formulas survive columns being moved.
+
+  The card shows again if something is left to do or a product's formulas are the old ones.
+  Each product has its own **Target Margin**, set in the product page's Pricing card (or when adding the product).
+  On the product page you change COGS or the Pricing card's values; while one is typed and not saved, each
+  formula platform shows the price the formula will give, and after saving the sheet recalculates it.
   A price typed and saved on one platform is an **override**: a plain number in that Price cell (or a new Active row
   when the platform had none). The margin no longer moves it; the card shows "override · formula gives Rp…", and
-  **Use formula** copies the Price formula from another row back into the cell. A fee % typed on the product page is
+  **Use formula** writes the Price formula back into the cell. A fee % typed on the product page is
   only a simulation; real fees are changed in Settings.
+- **Cost of what is sold** (dashboard, customer page, product page, report) is qty × unit cost: COGS for your own products,
+  the Collab Fee for collab products. The dashboard and customer page show COGS and **Collab fees** apart; the report's
+  **Collab fee** line is what you owe partners for the month (restocked refunds of collab products come off it).
+  Closed months keep the figures saved when they were closed.
 - **Monthly periods** come from **Start Month** and **End Month** in Setting (days of the month). With 26 and 25,
   "December 2026" is 26 Nov – 25 Dec 2026 (a period is named after the month it ends in).
 - **Monthly report**: OPEX amounts and rates are the `OPEX …` rows in Setting (added with the default amounts the first
   time the Reports page opens): MD salary and social media are the higher of their minimum or their % of gross profit.
-  Margins are a % of net sales. COGS uses the Product tab's current COGS, so close a month before changing COGS.
+  Margins are a % of net sales. COGS and collab fees use the Product tab's current values, so close a month before changing them.
   **Save draft** writes the month to the Report tab as Open; **Compile & close** is enabled once the period has ended,
-  Books and Packaging are filled in (0 is fine), every product sold has a COGS and every platform has a fee.
+  Books and Packaging are filled in (0 is fine), every product sold has a COGS (a collab product: a Collab Fee) and every platform has a fee.
   A closed month shows the figures saved then, and the app refuses to add, edit or delete orders dated in it
   (edits made directly in the sheet are not blocked). To reopen a month, change its Status in the Report tab to Open.
 - **Category and Type** are dropdowns. If the Product tab's columns have a dropdown (Data → Data validation, a list or a range),
   the app offers exactly those options; otherwise it offers the values already used plus “+ New …”.
 - **Formulas follow new rows.** Columns the app doesn't write (Order Status; Product SKU, Price After Margin, Price After Overhead;
-  Product Pricing / Package Pricing Price; Package COGS…) get the formula of the last filled row copied into each new row, so they
+  Package COGS…) get the formula of the last filled row copied into each new row, so they
   keep working below the end of a Sheets Table. A column filled by one ARRAYFORMULA at its top is left alone.
 - **Order lines with returns**: their product/package can't be changed, their qty can't go below what was refunded, and they can't
   be deleted until their returns are deleted on the Returns page.
 - **Packages** live in three tabs: **Package** (ID, Name, Target Margin, Status; COGS, Price After Margin and
   Price After Overhead are formulas), **Product Package** (Package ID, Product ID, Qty) and **Package Pricing**
-  (Package ID, Platform, Price formula, Status). The app writes only the typed columns. A new package's formula
-  cells are copied from an existing package row, and it gets one Package Pricing row per platform with the Price formula
-  copied from an existing row (the formulas are written out when there is no package yet). The overhead share
-  (Overhead Cost ÷ Monthly Qty Sold) is split over the items in the package on purpose.
+  (Package ID, Platform, Price formula, Status). The app writes only the typed columns and the formulas: a new package
+  gets its COGS / Price After Margin / Price After Overhead formulas and one Package Pricing row per platform with the
+  Price formula (before pricing is set up, these are copied from an existing row as before). A package's **COGS** is
+  Σ qty × each product's unit cost (the collab fee for a collab product); its overhead is its products' overhead per
+  piece averaged by qty (split over the items on purpose); the price follows the same formula as a product's.
   A package that appears in an order (Item Type "Package") can't be deleted; set it Inactive instead.
 - **Selling a package**: on New order, search the package by name (“Package: … #P1”, Active packages only) and add it like a product.
   It is saved as **one** Order row: Item Type `Package`, Package ID filled, Product ID empty, Unit Price from **Package Pricing**
   for that platform (typed over if needed). Single products are saved with Item Type `Single`. Stock: each product inside comes out
-  (qty × its Qty in Product Package); editing or deleting the line puts them back. COGS of a package line (dashboard, customer,
-  report) is the sum of its products' COGS. **Units** (dashboard, orders, customer, report) count the products inside: 2 packages of 2 products = 4 units; the Order tab's Qty stays the number of packages. Stock moves and COGS use the package's contents **as they are now**, so don't change the
+  (qty × its Qty in Product Package); editing or deleting the line puts them back. Cost of a package line (dashboard, customer,
+  report) is the sum of its products' unit costs (COGS, or the collab fee). **Units** (dashboard, orders, customer, report) count the products inside: 2 packages of 2 products = 4 units; the Order tab's Qty stays the number of packages. Stock moves and COGS use the package's contents **as they are now**, so don't change the
   contents of a package that was already sold; make a new package instead.
 - **Returns** go in the **Returned** tab, one row per return, dated when it was settled (that's the month it counts in;
   a closed month can't get new returns, but an order from a closed month can be returned). **Order ID** is the order line;

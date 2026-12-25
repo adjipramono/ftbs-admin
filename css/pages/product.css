@@ -87,3 +87,17 @@ img.broken { object-fit: contain; opacity: .35; }
 .chip.del button { border: 0; background: rgba(0,0,0,.08); color: inherit; width: 22px; height: 22px; border-radius: 50%; font-size: 11px; line-height: 1; cursor: pointer; }
 .chip.del.on button { background: rgba(255,255,255,.25); }
 .chips.editing + .usenew { display: none; }
+/* cost & overhead card (Collab Fee, Target Pcs, Overhead Share) and the pricing setup note */
+#prPricing { margin-bottom: 12px; }
+.pins { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.pins .field { margin: 0; }
+.pins input { min-height: 40px; font-weight: 700; }
+#prPricing .vbtns { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 10px; }
+#prPricing .vbtns small { flex: 1; color: var(--muted); font-size: 13px; }
+.setupnote { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; box-shadow: inset 3px 0 0 var(--accent); margin-bottom: 12px; }
+.setupnote > div { flex: 1; min-width: 240px; }
+.setupnote small { display: block; color: var(--ink-2); font-size: 13px; margin-top: 4px; line-height: 1.45; }
+/* "Rp10.000 (15%) cheaper than Shopee" under a platform's figures */
+.pcgap { font-size: 13px; color: var(--ink-2); background: var(--green-soft); border-radius: 8px; padding: 6px 10px; margin-top: 8px; }
+.pcgap b { color: var(--ink); }
+#prPricing .totals .r small, .pcalc .totals .r small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }

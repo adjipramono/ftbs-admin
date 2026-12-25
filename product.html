@@ -36,10 +36,12 @@
       <div class="card">
         <h2>Simulation</h2>
         <div class="field"><label for="prVoucher">Voucher applied to one unit</label><select id="prVoucher"></select></div>
-        <div class="hint" style="margin:0">By default a price comes from the Product Pricing formula: COGS and Target Margin (edit them above), the overhead in Settings and the platform's fee. Type a price on a platform below to set its own price (an override the margin won't change; “Use formula” goes back). The fee % there is only a simulation and isn't saved.</div>
+        <div class="hint" style="margin:0">By default a price comes from the Product Pricing formula: unit cost (COGS, or the collab fee of a collab product) plus overhead per piece, over the Target Margin and the platform's fee, ending in 900. Type a price on a platform below to set its own price (an override the margin won't change; “Use formula” goes back). The fee % there is only a simulation and isn't saved.</div>
         <div id="prCompare" style="margin-top:12px"></div>
       </div>
     </div>
+    <div id="prSetup" class="hide"></div>
+    <div class="card" id="prPricing"></div>
     <div class="title-row" style="margin-top:8px"><div class="title">Price per platform</div></div>
     <div class="pcalcs" id="prCalcs"></div>
     </div>

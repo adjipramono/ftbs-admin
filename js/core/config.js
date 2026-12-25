@@ -45,6 +45,12 @@ export const CONTENT_HEADS = {
 };
 export const DESC_COL = 'Description', GOOD_FOR_COL = 'Good For', GOOD_FOR_KEY = 'Good For Options', IMG_FOLDER_KEY = 'Product Image Folder';
 export const IMG_FOLDER_NAME = 'FTBS Product Images';
+/* pricing columns on Product (added by "Set up pricing" on a product page). A Type "Collab" product costs its
+ * Collab Fee per unit sold (the partner paid production), any other product its COGS. Target Pcs and Overhead Share
+ * decide how much of Setting → Overhead Cost each unit carries; new products start with the defaults of their type. */
+export const PRICING_COLS = { fee: 'Collab Fee', pcs: 'Target Pcs', share: 'Overhead Share' };
+export const PRICING_DEFAULTS = { collab: { pcs: 120, share: 0.8 }, internal: { pcs: 90, share: 0.4 } };
+export const COLLAB_TYPE = 'Collab';
 /* optional daily log tabs (made by "Set up the daily log" on the Daily page):
  * Daily Highlight: one row per day, free text
  * Petty Cash:      one row per cash movement, Type Spend (an expense in the monthly report) or Top-up (cash put in) */

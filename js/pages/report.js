@@ -2,6 +2,7 @@
  * Top Line, Accounts Receivable per platform, Mid Line, OPEX & Expenses and Production, then Compile to close it.
  * Returns (Returned tab) count in the month they are dated: refunds and fees back in the Top Line and payouts,
  * restocked refunds / written-off replacements in COGS, return shipping as an expense.
+ * Collab products (Type "Collab") cost their Collab Fee instead of COGS: what you owe the partner per unit sold, on its own line.
  * Petty cash spends (Daily page, Petty Cash tab) count as an expense in the month they are dated.
  * Open months are calculated live from the Order tab (and can be saved as a draft row in the Report tab);
  * closed months show the figures saved when they were closed, and their orders are locked in the app. */
@@ -13,7 +14,7 @@ import { D, getData, groupOrders } from '../core/data.js';
 import { readTabs, rowWrite, fmtReq, commit, api, loadSheetIds, letter, q, SHEET_IDS } from '../core/sheets.js';
 import { periodDays, periodRange, periodKeyOf, keyLabel, keyId, idKey, rangeLabel, reportRow, START_KEY, END_KEY } from '../core/periods.js';
 import { busy, toast } from '../core/ui.js';
-import { retCogs as retCogsOf } from '../core/returns.js';
+import { retCogs as retCogsOf, retFee as retFeeOf } from '../core/returns.js';
 import { pettySpent } from '../core/daily.js';
 import { kpiTiles } from '../components/kpi-tiles.js';
 
@@ -79,9 +80,10 @@ function compute(k) {
     const ref = sum(rr, r => isRef(r) ? r.refund : 0), back = sum(rr, r => isRef(r) ? r.cutBack : 0), ship = sum(rr, r => r.ship);
     return { name: n, after: sum(l, o => o.after), cut: sum(l, o => o.cut), refund: ref, cutBack: back, ship, returns: rr.length,
       value: sum(l, o => o.after - o.cut) - ref + back - ship, orders: groupOrders(l).length }; }).filter(p => D.platforms.some(x => x.name === p.name) || p.orders || p.returns);
-  /* a restocked refund undoes the sale's COGS; a written-off replacement sends one more unit out */
-  const retCogs = sum(rets, retCogsOf);
-  const cogs = sum(lines, o => o.cogs) + retCogs, collab = 0;
+  /* a restocked refund undoes the sale's cost; a written-off replacement sends one more unit out.
+   * COGS = own products; Collab Fee = collab products (what you owe partners), sales and returns alike */
+  const retFee = sum(rets, retFeeOf), retCogs = sum(rets, retCogsOf) - retFee;
+  const cogs = sum(lines, o => o.cogs - o.fee) + retCogs, collab = sum(lines, o => o.fee) + retFee;
   const net = rev - disc - cut - refunds + cutBack, gp = net - cogs - collab, op = opexOf(gp);
   const prod = { books: RP.input.books, packaging: RP.input.packaging };
   const petty = pettySpent(f, t);
@@ -111,7 +113,7 @@ function checklist(x) {
     : `Period still running: it can be closed from ${fmtD(x.t + 1, { day: 'numeric', month: 'short', year: 'numeric' })}` });
   PROD.forEach(([k, l]) => items.push({ ok: x.prod[k] != null, text: x.prod[k] != null ? `${l} cost entered` : `Enter the ${l.toLowerCase()} cost (0 if none)` }));
   const noCogs = [...new Set(x.lines.filter(o => o.noCogs).map(o => o.name))];
-  items.push({ ok: !noCogs.length, text: noCogs.length ? `No COGS in the Product tab for: ${noCogs.join(', ')}` : 'Every product sold has a COGS' });
+  items.push({ ok: !noCogs.length, text: noCogs.length ? `No COGS (a collab product: no Collab Fee) in the Product tab for: ${noCogs.join(', ')}` : 'Every product sold has a COGS or collab fee' });
   const noPlat = [...new Set(x.lines.filter(o => !D.platforms.some(p => p.name === o.platform)).map(o => o.platform || '(empty)'))];
   items.push({ ok: !noPlat.length, text: noPlat.length ? `No “… Cut” fee in Settings for platform: ${noPlat.join(', ')}` : 'Every platform has a fee in Settings' });
   if (x.rets.length) {
@@ -155,10 +157,10 @@ export function render() {
     p.after != null ? `${rp(p.after)} sales − ${rp(p.cut)} cut${p.refund ? ` − ${rp(p.refund)} refunds + ${rp(p.cutBack)} fees back` : ''}${p.ship ? ` − ${rp(p.ship)} return shipping` : ''} · ${plural(p.orders, 'order')}${p.returns ? ', ' + plural(p.returns, 'return') : ''}` : '')).join('')
     + line('Total to withdraw', rp(x.disb.reduce((a, p) => a + p.value, 0)), 'big');
   const salesCogs = x.cogs - (x.retCogs || 0);
-  $('rpMid').innerHTML = line('Net sales', rp(x.net)) + line('COGS', neg(salesCogs), 'fee', x.live ? 'qty × COGS in the Product tab (a package: its products)' : '')
+  $('rpMid').innerHTML = line('Net sales', rp(x.net)) + line('COGS', neg(salesCogs), 'fee', x.live ? 'qty × COGS of your own products in the Product tab (a package: its products)' : '')
     + (x.retCogs ? line('COGS from returns', (x.retCogs < 0 ? '+' + rp(-x.retCogs) : '−' + rp(x.retCogs)), x.retCogs < 0 ? 'disc' : 'fee',
       'restocked refunds come back off COGS; written-off replacements add the unit sent') : '')
-    + line('Collab fee', neg(x.collab), 'fee', x.live ? 'not set up yet' : '')
+    + line('Collab fee', neg(x.collab), 'fee', x.live ? 'what you owe partners: qty × Collab Fee of collab products sold, less restocked refunds' : '')
     + line('Gross profit', signed(x.gp), 'big' + (x.gp < 0 ? ' neg' : ''), `${spct(x.gpPct)} of net sales`);
   $('rpOpex').innerHTML = OPEX.map(o => line(o.label, rp(x.opex[o.key]), '', x.rule[o.key] || '')).join('')
     + line('Return shipping', rp(x.retShip || 0), '', 'shipping you paid on returns and replacements')

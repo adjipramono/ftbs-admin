@@ -1,5 +1,5 @@
 /* The app's view of the sheet: loaded once per page (getData) and shared by every module as D. */
-import { T, NEED, REPORT_TAB, PKG, RET_TAB, CONTENT, GOOD_FOR_COL, GOOD_FOR_KEY, DESC_COL, DAILY } from './config.js';
+import { T, NEED, REPORT_TAB, PKG, RET_TAB, CONTENT, GOOD_FOR_COL, GOOD_FOR_KEY, DESC_COL, DAILY, PRICING_COLS, COLLAB_TYPE } from './config.js';
 import { num, frac, phoneShow } from './format.js';
 import { toSerial, hmToFrac } from './dates.js';
 import { readTabs, SHEET_IDS } from './sheets.js';
@@ -19,12 +19,18 @@ export async function getData() {
   /* platforms are the "<Name> Cut" rows of the Setting tab */
   const platforms = DB[T.set].rows.filter(r => / cut$/i.test(String(r.Config).trim()))
     .map(r => ({ name: String(r.Config).trim().replace(/ cut$/i, ''), cut: frac(r.Value) }));
-  const products = DB[T.prod].rows.map(p => ({ id: p.ID, sku: String(p.SKU || ''), cat: String(p.Category || '').trim(), name: String(p.Name),
-    cogs: num(p.COGS), stock: num(p.Stock), type: String(p.Type || '').trim(),
+  /* cost: what one unit sold costs you: the Collab Fee for a Type "Collab" product (the partner paid production), else COGS.
+   * pcs / share: Target Pcs and Overhead Share (null when the column isn't there or the cell is empty)
+   * (until the Product tab has a Collab Fee column, every product costs its COGS) */
+  const PC = PRICING_COLS, opt = (p, h, f) => p[h] === undefined || p[h] === '' ? null : f(p[h]), hasFee = DB[T.prod].has(PC.fee);
+  const products = DB[T.prod].rows.map(p => { const type = String(p.Type || '').trim(), collab = hasFee && type.toLowerCase() === COLLAB_TYPE.toLowerCase(), fee = num(p[PC.fee]);
+    return { id: p.ID, row: p._row, sku: String(p.SKU || ''), cat: String(p.Category || '').trim(), name: String(p.Name),
+    cogs: num(p.COGS), stock: num(p.Stock), type, collab, fee, cost: collab ? fee : num(p.COGS),
+    pcs: opt(p, PC.pcs, num), share: opt(p, PC.share, frac),
     /* Target Margin drives the Product Pricing formula; null when the column isn't there */
     margin: p['Target Margin'] === undefined ? null : frac(p['Target Margin']),
     goodFor: p[GOOD_FOR_COL] === undefined ? null : splitList(p[GOOD_FOR_COL]),
-    desc: p[DESC_COL] === undefined ? null : String(p[DESC_COL]) }));
+    desc: p[DESC_COL] === undefined ? null : String(p[DESC_COL]) }; });
   const prices = {};
   DB[T.price].rows.forEach(r => { if (!r.Status || String(r.Status) === 'Active') prices[r['Product ID'] + '|' + String(r.Platform).trim()] = num(r.Price); });
   const vouchers = DB[T.voucher].rows.map(v => {
@@ -48,26 +54,29 @@ export async function getData() {
   /* every Setting row by name, as stored (numbers stay numbers, 15% is 0.15) */
   const settings = {};
   DB[T.set].rows.forEach(r => { settings[String(r.Config).trim()] = r.Value; });
-  /* packages: values of the formula columns (COGS, Price After Margin, Price After Overhead) as the sheet computed them */
+  /* packages: values of the formula columns (COGS, Price After Overhead) as the sheet computed them */
   const packages = [], pkgPrices = {};
   if (hasPkg) {
     const items = DB[PKG.items].rows.map(r => ({ row: r._row, id: r.ID, pkgId: r['Package ID'], prodId: r['Product ID'], qty: r.Qty === '' ? 1 : num(r.Qty) }));
     DB[PKG.pkg].rows.forEach(r => packages.push({ row: r._row, id: r.ID, name: String(r.Name || '').trim(), margin: frac(r['Target Margin']),
       status: String(r.Status || '').trim(), active: String(r.Status || '').trim() === 'Active', cogs: num(r.COGS),
-      pam: num(r['Price After Margin']), pao: num(r['Price After Overhead']), items: items.filter(i => String(i.pkgId) === String(r.ID)) }));
+      pao: num(r['Price After Overhead']), items: items.filter(i => String(i.pkgId) === String(r.ID)) }));
     DB[PKG.price].rows.forEach(r => { if (!r.Status || String(r.Status) === 'Active') pkgPrices[r['Package ID'] + '|' + String(r.Platform).trim()] = num(r.Price); });
   }
-  /* what each order line is made of, its COGS and the name it is shown with:
-   * a package line takes qty × each product inside it (contents as they are now in Product Package) */
+  /* what each order line is made of, its cost and the name it is shown with:
+   * a package line takes qty × each product inside it (contents as they are now in Product Package).
+   * cogs = qty × unit cost (COGS, or the Collab Fee of a collab product); fee = the collab fee part of it */
   const pkgMap = Object.fromEntries(packages.map(k => [k.id, k]));
   orders.forEach(o => {
     const k = o.isPkg ? pkgMap[o.pkgId] : null;
     o.parts = o.isPkg ? (k ? k.items.map(i => ({ prodId: i.prodId, qty: o.qty * i.qty })) : []) : [{ prodId: o.prodId, qty: o.qty }];
-    const each = o.isPkg ? (k ? k.items.reduce((a, i) => a + i.qty * ((pById[i.prodId] || {}).cogs || 0), 0) : 0) : (pById[o.prodId] || {}).cogs || 0;
-    o.cogs = o.qty * each;
+    const costOf = p => (pById[p] || {}).cost || 0, feeOf = p => (pById[p] || {}).collab ? pById[p].cost : 0;
+    const each = o.isPkg ? (k ? k.items.reduce((a, i) => a + i.qty * costOf(i.prodId), 0) : 0) : costOf(o.prodId);
+    const fee = o.isPkg ? (k ? k.items.reduce((a, i) => a + i.qty * feeOf(i.prodId), 0) : 0) : feeOf(o.prodId);
+    o.cogs = o.qty * each; o.fee = o.qty * fee;
     /* units = products sold: a package of 2 products × 3 counts 6 (qty itself when the package's contents are unknown) */
     o.units = o.isPkg && o.parts.length ? o.parts.reduce((a, x) => a + x.qty, 0) : o.qty;
-    o.noCogs = o.isPkg ? !k || !k.items.length || k.items.some(i => !((pById[i.prodId] || {}).cogs > 0)) : !(each > 0);
+    o.noCogs = o.isPkg ? !k || !k.items.length || k.items.some(i => !(costOf(i.prodId) > 0)) : !(each > 0);
     o.key = o.isPkg ? 'k' + o.pkgId : String(o.prodId);
     o.name = o.isPkg ? (k ? k.name : `Package #${o.pkgId}`) : (pById[o.prodId] || {}).name || `Product #${o.prodId}`;
   });
@@ -106,7 +115,7 @@ export async function getData() {
     desc: String(r.Description == null ? '' : r.Description).trim(), amount: Math.abs(num(r.Amount)) })) : [];
   D = { hasDaily, highlights, cash, images, specs, hasContent, goodForOptions, contentTabs: hasContent ? { img: DB[CONTENT.img], spec: DB[CONTENT.spec] } : null,
     platforms, products, prices, vouchers, customers, orders, pById, cById, settings, report: hasReport ? DB[REPORT_TAB] : null,
-    prodCols: DB[T.prod].headers, returns, hasRet, retTab: hasRet ? DB[RET_TAB] : null, packages, pkgPrices, hasPkg, pkgById: Object.fromEntries(packages.map(k => [k.id, k])) };
+    prodCols: DB[T.prod].headers, pkgCols: hasPkg ? DB[PKG.pkg].headers : [], hasPricing: Object.values(PC).every(h => DB[T.prod].has(h)), returns, hasRet, retTab: hasRet ? DB[RET_TAB] : null, packages, pkgPrices, hasPkg, pkgById: Object.fromEntries(packages.map(k => [k.id, k])) };
   return D;
 }
 /* "Daily journaling, Gifting" → ['Daily journaling', 'Gifting'] */
