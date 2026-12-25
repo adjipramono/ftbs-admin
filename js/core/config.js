@@ -1,7 +1,7 @@
 /* App configuration. */
 
 /* OAuth Client ID (Google Cloud → Google Auth Platform → Clients). Public by design:
- * it only works on the website addresses you allowed there (e.g. https://adjipramono.github.io). */
+ * it only works on the website addresses you allowed there (https://ops.filltheblankspace.com, plus http://localhost:8000 for testing). */
 export const CLIENT_ID = '511436192430-hk277ji2j1r6skkipop55ecg8co00eui.apps.googleusercontent.com';
 export const SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
 /* asked only when someone first adds a product image: Drive "files this app created", never any other Drive file */

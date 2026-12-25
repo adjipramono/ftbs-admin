@@ -32,7 +32,16 @@ the Google Sheets API. Only Google accounts the sheet is shared with (as Editor)
 ### 1. Publish on GitHub Pages
 1. Create a repository (e.g. `ftbs-admin`) and upload all these files to the root.
 2. **Settings → Pages → Deploy from a branch → `main` / root → Save**.
-3. Live at `https://adjipramono.github.io/ftbs-admin/`.
+3. Live at **`https://ops.filltheblankspace.com/`** (custom domain: the `CNAME` file in the repo root, plus a DNS
+   CNAME record `ops` → `adjipramono.github.io`). Keep **Enforce HTTPS** on in Settings → Pages. The old
+   `https://adjipramono.github.io/ftbs-admin/` address redirects there. Don't delete or rename `CNAME`: GitHub would drop
+   the custom domain.
+
+### 1b. Google sign-in for the domain
+In **Google Cloud → Google Auth Platform → Clients → (the web client)**, **Authorized JavaScript origins** must list
+`https://ops.filltheblankspace.com` (no path, no trailing slash); sign-in fails with "origin_mismatch" otherwise.
+Under **Branding → Authorized domains**, add `filltheblankspace.com`. The browser keeps the connected sheet and sign-in
+per address, so each admin signs in once again on the new domain (the default sheet is filled in for them).
 
 ### 2. Share the sheet
 Sheet **Share → General access: Restricted**, add each admin as **Editor**.
