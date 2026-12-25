@@ -16,7 +16,8 @@ import { api, readTabs, rowWrite, commit, loadSheetIds, letter, q, SHEET_IDS } f
 
 export const OVERHEAD_KEY = 'Overhead Cost';
 const { fee: FEE, pcs: PCS, share: SHARE } = PRICING_COLS, PAO = 'Price After Overhead';
-export const PCT_FMT = { type: 'PERCENT', pattern: '0.##%' };
+/* "10%" (the pattern 0.##% shows "10.%" in Sheets); Target Pcs as a plain number */
+export const PCT_FMT = { type: 'PERCENT', pattern: '0%' }, NUM_FMT = { type: 'NUMBER', pattern: '0' };
 
 export const isCollab = type => String(type || '').trim().toLowerCase() === COLLAB_TYPE.toLowerCase();
 export const defaultsFor = type => isCollab(type) ? PRICING_DEFAULTS.collab : PRICING_DEFAULTS.internal;
@@ -81,6 +82,10 @@ export const cellWrite = (tab, header, r, f) => ({ range: `${q(tab.name)}!${tab.
 export const fmtCell = (tab, header, r, numberFormat) => tab.has(header) ? { repeatCell: {
   range: { sheetId: SHEET_IDS[tab.name], startRowIndex: r - 1, endRowIndex: r, startColumnIndex: tab.col(header), endColumnIndex: tab.col(header) + 1 },
   cell: { userEnteredFormat: { numberFormat } }, fields: 'userEnteredFormat.numberFormat' } } : null;
+/* a number format for a whole column below the header */
+export const colFmt = (tab, header, numberFormat) => tab.has(header) ? { repeatCell: {
+  range: { sheetId: SHEET_IDS[tab.name], startRowIndex: 1, startColumnIndex: tab.col(header), endColumnIndex: tab.col(header) + 1 },
+  cell: { userEnteredFormat: { numberFormat } }, fields: 'userEnteredFormat.numberFormat' } } : null;
 /* every row of a column holding a formula, to the bottom of the tab (also rows prepared below the data) */
 async function formulaRows(tab, header) {
   if (!tab.has(header)) return [];
@@ -104,6 +109,16 @@ export function pricingTodo() {
 }
 /* a Product formula written by this version (old ones divide by Setting!$B$7, Monthly Qty Sold) */
 export const isNewFormula = f => typeof f === 'string' && f.includes(`"${OVERHEAD_KEY}"`);
+/* a package Price After Overhead formula of the current rule: overhead summed over the products, not averaged
+ * (the averaged one divides by SUMPRODUCT of the quantities) */
+export const isNewPkgFormula = f => isNewFormula(f) && !/\/\s*SUMPRODUCT\(/.test(f);
+/* the Package tab still has an older formula (checked on the first package) */
+export async function packagesOutdated() {
+  if (!D.hasPricing || !D.packages.length || !D.pkgCols.includes(PAO)) return false;
+  const r = await api(`/values/${encodeURIComponent(`${q(PKG.pkg)}!${letter(D.pkgCols.indexOf(PAO) + 1)}${D.packages[0].row}`)}?valueRenderOption=FORMULA`);
+  const v = ((r.values || [])[0] || [])[0];
+  return typeof v === 'string' && v.startsWith('=') && !isNewPkgFormula(v);
+}
 /* 1. remove what the old formula needed (Price After Margin on Product and Package, Setting → Monthly Qty Sold) and add
  *    Collab Fee, Target Pcs and Overhead Share inside the Product table, just before Price After Overhead;
  * 2. fill Target Pcs / Overhead Share where empty (defaults by type);
@@ -137,8 +152,9 @@ export async function setupPricing() {
     if (x[PCS] === '' || x[PCS] == null) obj[PCS] = d.pcs;
     if (x[SHARE] === '' || x[SHARE] == null) obj[SHARE] = d.share;
     if (Object.keys(obj).length) { writes.push(rowWrite(P, x._row, obj)); filled++; }
-    fmts.push(fmtCell(P, FEE, x._row, FMT.rp), fmtCell(P, SHARE, x._row, PCT_FMT), fmtCell(P, PAO, x._row, FMT.rp));
   });
+  /* number formats for the whole columns (a column inserted next to Target Margin copies its percent format) */
+  fmts.push(colFmt(P, 'Target Margin', PCT_FMT), colFmt(P, FEE, FMT.rp), colFmt(P, PCS, NUM_FMT), colFmt(P, SHARE, PCT_FMT), colFmt(P, PAO, FMT.rp));
   if (filled) done.push(`filled Target Pcs and Overhead Share for ${filled} product${filled > 1 ? 's' : ''}`);
   uniq(P.rows.map(x => x._row).concat(await formulaRows(P, PAO)))
     .forEach(r => Object.entries(productFormulas(P, r)).forEach(([h, f]) => writes.push(cellWrite(P, h, r, f))));
@@ -149,6 +165,7 @@ export async function setupPricing() {
     const K = t[PKG.pkg], I = t[PKG.items], KR = t[PKG.price];
     const kRows = uniq(K.rows.map(x => x._row).concat(await formulaRows(K, 'COGS'), await formulaRows(K, PAO)));
     kRows.forEach(r => Object.entries(packageFormulas(K, I, P, r)).forEach(([h, f]) => writes.push(cellWrite(K, h, r, f))));
+    fmts.push(colFmt(K, 'Target Margin', PCT_FMT), colFmt(K, 'COGS', FMT.rp), colFmt(K, PAO, FMT.rp));
     const kp = await formulaRows(KR, 'Price');
     kp.forEach(r => writes.push(cellWrite(KR, 'Price', r, priceFormula(KR, r, K, 'Package ID'))));
     if (K.rows.length) done.push(`rewrote the formulas of ${K.rows.length} package${K.rows.length > 1 ? 's' : ''}`);

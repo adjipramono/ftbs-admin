@@ -12,7 +12,7 @@ import { D, getData } from '../core/data.js';
 import { readTabs, rowWrite, fmtReq, commit, api, readFormula, SHEET_IDS } from '../core/sheets.js';
 import { busy, toast } from '../core/ui.js';
 import { separatePrice, canMake, contentsLabel } from '../core/packages.js';
-import { pkgCalc, overheadCost, packageFormulas, priceFormula as newPriceFormula, OVERHEAD_KEY } from '../core/pricing.js';
+import { pkgCalc, overheadCost, packageFormulas, priceFormula as newPriceFormula, packagesOutdated, setupPricing, OVERHEAD_KEY, PCT_FMT } from '../core/pricing.js';
 
 /* KS.edit: null, 'new' or a package id; KS.draft: { name, margin (%), status, items: [{ prodId, qty }] } */
 const KS = { edit: null, draft: null, filter: 'all', q: '' };
@@ -29,6 +29,7 @@ export function init() {
     'pkg-save': save,
     'pkg-toggle': el => toggle(el.dataset.id),
     'pkg-delete': el => remove(el.dataset.id),
+    'pkg-formulas': updateFormulas,
     'pkg-item-add': () => { KS.draft.items.push({ prodId: '', qty: 1 }); renderEditor(); },
     'pkg-item-remove': el => { KS.draft.items.splice(+el.dataset.i, 1); renderEditor(); },
     'pkg-item-step': el => { const it = KS.draft.items[+el.dataset.i]; it.qty = Math.max(1, (num(it.qty) || 1) + Number(el.dataset.k)); renderEditor(); },
@@ -79,6 +80,28 @@ export function render() {
   renderList();
   $('kNewBox').innerHTML = KS.edit === 'new' ? editorHtml() : '';
   if (KS.edit === 'new') renderEditor();
+  checkFormulas();
+}
+/* the sheet works package prices out with its own formulas: when they are an older version, the list (the sheet's
+ * figures) and the editor's preview (the current rule) disagree, so say so and offer to update them */
+let checkReq = 0;
+async function checkFormulas() {
+  const n = ++checkReq;
+  let old = false;
+  try { old = await packagesOutdated(); } catch (e) { if (!e.auth) console.warn('package formulas', e); }
+  if (n !== checkReq) return;
+  $('kSetup').classList.toggle('hide', !old);
+  $('kSetup').innerHTML = old ? `<div class="card setupnote"><div><b>Update the package formulas</b>
+    <small>The Package tab still averages the overhead of the products inside, so the prices below (the sheet’s) differ from the editor’s.
+      The current rule adds up each product’s overhead × its qty, plus the COGS or collab fee, over the package’s target margin.</small></div>
+    <button class="btn accent sm" type="button" data-action="pkg-formulas">Update formulas</button></div>` : '';
+}
+async function updateFormulas() {
+  if (!confirm('Update the price formulas in the sheet?\n\nRewrites the formulas of Product, Product Pricing, Package and Package Pricing with the current rule. Prices typed in by hand stay as they are. The sheet’s version history can undo this.')) return;
+  busy(true, 'Updating the formulas…');
+  try { await setupPricing(); await getData(); render(); toast('Formulas updated. The package prices now follow the current rule.'); }
+  catch (e) { if (!e.auth) toast(e.message, true); }
+  finally { busy(false); }
 }
 function renderList() {
   const list = D.packages.filter(k => (KS.filter === 'all' || (KS.filter === 'active') === k.active)
@@ -193,7 +216,7 @@ async function save() {
       if (P.rows.some(r => String(r.Name).trim().toLowerCase() === v.name.toLowerCase())) throw new Error(`“${v.name}” is already in the Package tab.`);
       row = P.free(1)[0]; id = P.nextId();
       writes.push(rowWrite(P, row, { 'ID': id, 'Name': txt(v.name), 'Target Margin': v.margin, 'Status': txt(v.status) }));
-      fmts.push(fmtReq(P, row, 'Target Margin', { type: 'PERCENT', pattern: '0.##%' }), fmtReq(P, row, 'COGS', FMT.rp),
+      fmts.push(fmtReq(P, row, 'Target Margin', PCT_FMT), fmtReq(P, row, 'COGS', FMT.rp),
         fmtReq(P, row, 'Price After Margin', FMT.rp), fmtReq(P, row, 'Price After Overhead', FMT.rp));
       /* the formula columns: copied from a package row that has them (or written when this is the first package) */
       const src = P.rows.find(r => r._row !== row);

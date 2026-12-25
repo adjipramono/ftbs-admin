@@ -8,7 +8,7 @@ import { imgSrc, imgFallback } from '../core/drive.js';
 import { readTabs, rowWrite, fmtReq, commit, api, rowFormulas, copyFormulaReqs, formulaFill } from '../core/sheets.js';
 import { META, loadProductOptions, hasCol, bindSelect, optionsNote } from '../components/product-options.js';
 import { busy, toast, flash } from '../core/ui.js';
-import { isCollab, defaultsFor, priceFormula, PCT_FMT } from '../core/pricing.js';
+import { isCollab, defaultsFor, priceFormula, PCT_FMT, NUM_FMT } from '../core/pricing.js';
 
 /* "18.000" or "18000" → 18000; empty → null */
 const parseRp = v => String(v == null ? '' : v).trim() === '' ? null : Number(String(v).replace(/[^\d]/g, '')) || 0;
@@ -89,7 +89,7 @@ async function addProduct() {
     if (pr && t.has(PCS)) { obj[PCS] = pcs; obj[SHARE] = share; if (collab) obj[FEE] = fee || 0; }
     /* formula columns (SKU, Price After Overhead, …) copied from the last product's row;
      * a column filled by one ARRAYFORMULA is left alone */
-    const writes = [rowWrite(t, r, obj)], fmts = [fmtReq(t, r, 'COGS', FMT.rp), fmtReq(t, r, 'Target Margin', PCT_FMT), fmtReq(t, r, FEE, FMT.rp), fmtReq(t, r, SHARE, PCT_FMT)];
+    const writes = [rowWrite(t, r, obj)], fmts = [fmtReq(t, r, 'COGS', FMT.rp), fmtReq(t, r, 'Target Margin', PCT_FMT), fmtReq(t, r, FEE, FMT.rp), fmtReq(t, r, PCS, NUM_FMT), fmtReq(t, r, SHARE, PCT_FMT)];
     const reqs = await formulaFill(t, [r], obj);
     /* prices: one row per platform with the Product Pricing formula (written by the app once pricing is set up;
      * before that, copied from the last row when it has one) */

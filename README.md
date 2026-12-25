@@ -122,6 +122,8 @@ asked once for Drive the first time they add an image (**Allow Drive access** on
   Price formula (before pricing is set up, these are copied from an existing row as before). A package's **COGS** is
   Σ qty × each product's unit cost (the collab fee for a collab product); its overhead is Σ qty × each product's
   overhead per piece; the price is (COGS + overhead) ÷ (1 − the package's Target Margin) ÷ (1 − platform fee), ending in 900.
+  The package list shows the sheet's figures and the editor previews the current rule; when the Package tab still has an
+  older formula (overhead averaged), the Packages page says so and **Update formulas** rewrites them (and the column formats).
   A package that appears in an order (Item Type "Package") can't be deleted; set it Inactive instead.
 - **Selling a package**: on New order, search the package by name (“Package: … #P1”, Active packages only) and add it like a product.
   It is saved as **one** Order row: Item Type `Package`, Package ID filled, Product ID empty, Unit Price from **Package Pricing**

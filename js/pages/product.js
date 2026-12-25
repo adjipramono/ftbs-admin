@@ -12,7 +12,7 @@ import { todayS, inRange } from '../core/dates.js';
 import { D, getData, priceFor, voucherBy, discFor } from '../core/data.js';
 import { readTabs, rowWrite, fmtReq, commit, colFormulas } from '../core/sheets.js';
 import { priceCalc, ovhPiece, overheadCost, unitProfit, refPlatform, isCollab, defaultsFor, priceFormula, productFormulaOf, isNewFormula,
-  pricingTodo, setupPricing, OVERHEAD_KEY, PCT_FMT } from '../core/pricing.js';
+  pricingTodo, setupPricing, OVERHEAD_KEY, PCT_FMT, NUM_FMT } from '../core/pricing.js';
 import { initContent, renderContent, contentDirty } from './product-content.js';
 import { onSeg, segSet } from '../components/segmented.js';
 import { imgSrc, imgFallback } from '../core/drive.js';
@@ -391,7 +391,7 @@ async function savePin() {
     if (moved) { PD.tm = PD.tm0; PD.fee = PD.fee0; PD.pcs = PD.pcs0; PD.share = PD.share0; await getData(); render(); throw new Error('The pricing of this product was changed in the sheet meanwhile. The current values are shown now; check them and save again.'); }
     const obj = {}, fmts = [];
     if (tmCh) { obj['Target Margin'] = PD.tm; fmts.push(fmtReq(t, x._row, 'Target Margin', PCT_FMT)); }
-    if (pinCh) { obj[PCS] = PD.pcs; obj[SHARE] = PD.share; if (p.collab) obj[FEE] = PD.fee; fmts.push(fmtReq(t, x._row, FEE, FMT.rp), fmtReq(t, x._row, SHARE, PCT_FMT)); }
+    if (pinCh) { obj[PCS] = PD.pcs; obj[SHARE] = PD.share; if (p.collab) obj[FEE] = PD.fee; fmts.push(fmtReq(t, x._row, FEE, FMT.rp), fmtReq(t, x._row, PCS, NUM_FMT), fmtReq(t, x._row, SHARE, PCT_FMT)); }
     await commit([rowWrite(t, x._row, obj)], fmts);
     PD.tm0 = PD.tm; PD.fee0 = PD.fee; PD.pcs0 = PD.pcs; PD.share0 = PD.share;
     await getData(); render();
