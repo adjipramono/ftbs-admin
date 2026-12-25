@@ -37,6 +37,7 @@ async function boot() {
     const here = location.pathname.split('/').pop() + location.search;
     return location.replace('index.html?next=' + encodeURIComponent(here));
   }
+  try { sessionStorage.removeItem('ftbs_went'); } catch (e) {}   /* the sign-in reached this page (see sign-in.js) */
   if (cfg.locked) { await loadLock(); if (!isUnlocked()) await askPassword(); }
 
   actions({ refresh: () => (mod.refresh ? mod.refresh() : reload(mod)) });

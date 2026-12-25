@@ -22,6 +22,14 @@ export function initAuth() {
       authOk();
       const f = afterAuth; afterAuth = null; if (f) f();
     },
+    /* the Google window never opened or was closed: say so (otherwise nothing seems to happen) */
+    error_callback: e => {
+      afterAuth = null;
+      const t = e && e.type;
+      toast(t === 'popup_failed_to_open' ? 'The Google sign-in window was blocked. Allow pop-ups for this site and try again.'
+        : t === 'popup_closed' ? 'The Google sign-in window was closed before signing in finished.'
+        : 'Google sign-in did not finish' + (t ? ` (${t})` : '') + '.', true);
+    },
   });
 }
 export function signIn(then) {

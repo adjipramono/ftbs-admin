@@ -45,3 +45,4 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 }
 /* "Package" tag on a package line (orders, new order) */
 .pill.pkgpill { background: var(--pink-soft); color: var(--ink); border: 1px solid var(--pink); padding: 0 6px; font-size: 10px; vertical-align: 2px; }
+.warnnote { color: var(--ink); background: #FFF1F1; border-left: 3px solid var(--red); border-radius: 8px; padding: 10px 12px; line-height: 1.5; }

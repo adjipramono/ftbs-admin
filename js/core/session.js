@@ -14,6 +14,8 @@ export function setToken(t, expiresIn, scope) {
   token = t; tokenExp = Date.now() + (Number(expiresIn) - 60) * 1000; tokenScope = scope || '';
   try { sessionStorage.setItem('ftbs_token', JSON.stringify({ token, exp: tokenExp, scope: tokenScope })); } catch (e) {}
 }
+/* whether this browser lets the site keep the sign-in for the next page (blocked site data / cookies → false) */
+export function tokenKept() { try { const s = JSON.parse(sessionStorage.getItem('ftbs_token') || 'null'); return !!(s && s.token === token && s.exp > Date.now()); } catch (e) { return false; } }
 /* whether the signed-in token was granted this scope (a token from before Drive was added hasn't) */
 export const hasScope = s => hasToken() && tokenScope.split(' ').includes(s);
 export function clearToken() { token = null; tokenExp = 0; tokenScope = ''; }
