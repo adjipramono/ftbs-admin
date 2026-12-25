@@ -5,8 +5,8 @@
  *   Price After Overhead = (Unit cost + Overhead per piece) ÷ (1 − Target Margin)      (the price before the platform cut)
  *   Price on a platform  = ROUND(Price After Overhead ÷ (1 − "<Platform> Cut"), −3) − 100   (so it ends in 900)
  *   Net = price × (1 − cut) · GP = Net − unit cost · NP = GP − overhead per piece · GPM = GP ÷ Net · NPM = NP ÷ Net
- * A package: unit cost = Σ qty × each product's unit cost; overhead = the products' overhead per piece averaged by qty
- * (the overhead share is split over the items on purpose); then the same formula.
+ * A package: cost = Σ qty × each product's unit cost; overhead = Σ qty × each product's overhead per piece;
+ * price before the platform cut = (cost + overhead) ÷ (1 − the package's Target Margin); then the same rounding.
  * The sheet works the prices out with formulas the app writes (setupPricing, and for new rows); this module also
  * previews them, so a value being typed shows its price before it is saved. */
 import { T, PKG, FMT, PRICING_COLS, PRICING_DEFAULTS, COLLAB_TYPE } from './config.js';
@@ -41,7 +41,7 @@ export function unitProfit(net, cost, ovh) {
 export function pkgCalc(items, margin) {
   const units = items.reduce((a, i) => a + (num(i.qty) || 0), 0);
   const cost = items.reduce((a, i) => a + (num(i.qty) || 0) * ((D.pById[i.prodId] || {}).cost || 0), 0);
-  const ovh = units ? items.reduce((a, i) => { const p = D.pById[i.prodId]; return a + (num(i.qty) || 0) * (p ? prodOvh(p) : 0); }, 0) / units : 0;
+  const ovh = items.reduce((a, i) => { const p = D.pById[i.prodId]; return a + (num(i.qty) || 0) * (p ? prodOvh(p) : 0); }, 0);
   const r = cost > 0 ? priceCalc(cost, ovh, margin) : { base: 0, prices: Object.fromEntries(D.platforms.map(p => [p.name, null])) };
   return { units, cost, ovh, base: r.base, prices: r.prices };
 }
@@ -72,7 +72,7 @@ export function packageFormulas(K, I, P, r) {
   /* (no N() here: these are arrays, one value per Product Package row) */
   const unit = P.has('Type') && P.has(FEE) ? `IF(LOWER(TRIM(${look('Type')}))="${COLLAB_TYPE.toLowerCase()}", ${look(FEE)}, ${look('COGS')})` : look('COGS');
   const id = `${K.L('ID')}${r}`, cogs = `${K.L('COGS')}${r}`, tm = K.has('Target Margin') ? `N(${K.L('Target Margin')}${r})` : '0';
-  const ovh = `IFERROR(SUMPRODUCT(${qty} * IFERROR(${OH()} * ${look(SHARE)} / ${look(PCS)}, 0)) / SUMPRODUCT(${qty}), 0)`;
+  const ovh = `IFERROR(SUMPRODUCT(${qty} * IFERROR(${OH()} * ${look(SHARE)} / ${look(PCS)}, 0)), 0)`;
   return { 'COGS': `=IF(${id}="", "", ARRAYFORMULA(SUMPRODUCT(${qty} * IFERROR(${unit}, 0))))`,
     [PAO]: `=IF(${id}="", "", ARRAYFORMULA(IF(N(${cogs}) > 0, IFERROR((N(${cogs}) + ${ovh}) / (1 - ${tm}), 0), 0)))` };
 }

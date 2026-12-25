@@ -3,7 +3,7 @@
  * its contents in Product Package (Product ID × Qty) and one Package Pricing row per platform.
  * Prices are never typed here: they follow from the contents, the Target Margin and Settings (see pricing.js):
  * COGS = Σ qty × each product's unit cost (a collab product: its collab fee), overhead = the products' overhead per
- * piece averaged by qty, price = ROUND((COGS + overhead) ÷ (1 − margin) ÷ (1 − fee), −3) − 100. */
+ * piece summed (qty × each), price = ROUND((COGS + overhead) ÷ (1 − margin) ÷ (1 − fee), −3) − 100. */
 import { T, PKG, FMT } from '../core/config.js';
 import { $, actions } from '../core/dom.js';
 import { esc, rp, num, pct, txt, plural, same, frac } from '../core/format.js';
@@ -152,7 +152,7 @@ function renderPreview() {
   if (!items.length) { box.innerHTML = '<div class="empty">Pick at least one product to see the price.</div>'; return; }
   const c = pkgCalc(items, m), mk = canMake(items);
   box.innerHTML = `<div class="r"><span>Cost<small>${esc(contentsLabel(items))} · COGS, or the collab fee of a collab product</small></span><span>${rp(c.cost)}</span></div>
-    <div class="r"><span>Overhead<small>the products’ overhead per piece, averaged over ${plural(c.units, 'item')}</small></span><span>+${rp(c.ovh)}</span></div>
+    <div class="r"><span>Overhead<small>each product’s overhead per piece × its qty, added up</small></span><span>+${rp(c.ovh)}</span></div>
     <div class="r big"><span>Price before platform fee<small>(cost + overhead) ÷ (1 − ${pct(m)})</small></span><span>${c.base ? rp(c.base) : '—'}</span></div>
     ${D.platforms.map(p => { const sep = separatePrice(items, p.name), v = c.prices[p.name];
       return `<div class="r"><span>${esc(p.name)} <small>fee ${pct(p.cut)}${sep != null && v ? ` · separately ${rp(sep)}${sep > v ? ', saves ' + rp(sep - v) : ''}` : ''}</small></span><span><b>${v ? rp(v) : '—'}</b></span></div>`; }).join('')}

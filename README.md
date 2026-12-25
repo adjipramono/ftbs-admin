@@ -120,8 +120,8 @@ asked once for Drive the first time they add an image (**Allow Drive access** on
   (Package ID, Platform, Price formula, Status). The app writes only the typed columns and the formulas: a new package
   gets its COGS / Price After Margin / Price After Overhead formulas and one Package Pricing row per platform with the
   Price formula (before pricing is set up, these are copied from an existing row as before). A package's **COGS** is
-  Σ qty × each product's unit cost (the collab fee for a collab product); its overhead is its products' overhead per
-  piece averaged by qty (split over the items on purpose); the price follows the same formula as a product's.
+  Σ qty × each product's unit cost (the collab fee for a collab product); its overhead is Σ qty × each product's
+  overhead per piece; the price is (COGS + overhead) ÷ (1 − the package's Target Margin) ÷ (1 − platform fee), ending in 900.
   A package that appears in an order (Item Type "Package") can't be deleted; set it Inactive instead.
 - **Selling a package**: on New order, search the package by name (“Package: … #P1”, Active packages only) and add it like a product.
   It is saved as **one** Order row: Item Type `Package`, Package ID filled, Product ID empty, Unit Price from **Package Pricing**
