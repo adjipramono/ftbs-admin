@@ -7,7 +7,7 @@ so admins never have to open the sheet itself.
 |---|---|
 | `index.html` | Sign in + connect the sheet |
 | `dashboard.html` | Net sales, orders, units, gross profit, trend, platforms, top products/customers, low stock |
-| `new.html` | New order: platform, customer (existing or new), several products, voucher, note |
+| `new.html` | New order: platform, customer (existing or new), several products, voucher, note; for **WhatsApp** orders a **Shipping** card (destination, weight, courier rates from RajaOngkir, free shipping) and **Copy for WhatsApp** |
 | `daily.html` | The day's log, filled in every day: **highlight of the day** (free text) and **petty cash** (Spend / Top-up) with the cash in the box; last 14 days at a glance; `?date=2026-12-19` opens a day |
 | `orders.html` | Orders by day/week/month/range, filter by platform, search, Edit links |
 | `edit.html` | Edit or delete one order line (`?id=12`) |
@@ -15,7 +15,7 @@ so admins never have to open the sheet itself.
 | `customer.html` | One customer (`?id=12`): spend, orders, average order, profit, monthly chart, favourite products, platforms, vouchers, and their full transaction log |
 | `products.html` | Stock, unit cost (COGS, or the collab fee of a collab product) and the price per platform; tap a product to open it; **+ Add product** (name, category, type, COGS, starting stock, target margin; collab fee, target pcs and overhead share once pricing is set up); SKU, Price After Margin / Overhead and its Product Pricing rows (one per platform) get the sheet's formulas |
 | `product.html` | One product (`?id=3`). **Sales & pricing**: edit category, type, stock and COGS per unit, and in the **Pricing** card the product's own target margin, collab fee (collab products), target pcs / month and overhead share (one Save); each platform's price (the sheet's formula by default, or a price set for that platform), with net, GP / GPM, NP / NPM and how much cheaper it is than Shopee (fee from Settings, voucher and fee simulation, break-even). **Content** (`#content`): hero image, detail images with captions, description, specification (Size: A5, Paper: 100gsm…) and what it is good for |
-| `settings.html` | View and edit every row of the **Setting** tab (Value column), add new settings |
+| `settings.html` | View and edit every row of the **Setting** tab (Value column), add new settings; **Shipping**: set up shipping, pick where parcels ship from, type each product's weight |
 | `report.html` | Monthly report (Admin, password): Top Line, what to withdraw from each platform, Mid Line, OPEX & expenses, Production (typed in), Net Profit; **Compile & close** saves the month to the **Report** tab and locks its orders |
 | `packages.html` | Packages (Admin, password): each package's contents, cost, prices per platform compared with buying the products separately, how many the stock can make and how many were sold; add, edit (name, target margin, status, products × qty), activate/deactivate, delete (only if never sold) |
 | `returns.html` | Returns (refunds and replacements) in a period: totals (refunded, fees back, shipping paid, net cost), search, record / edit / delete a return; `?order=12` opens the form for order line #12 (also from **Record a return** on the edit page) |
@@ -177,6 +177,24 @@ asked once for Drive the first time they add an image (**Allow Drive access** on
   - Spends count in the monthly report as **Petty cash** under OPEX & expenses, in the period they are dated (Report tab column
     **Petty Cash**); top-ups don't. Petty cash dated in a closed month can't be added, changed or deleted in the app; highlights can.
     Don't also type petty cash spends into the report's Packaging cost, or they count twice.
+- **Shipping** (WhatsApp orders). Rates come from RajaOngkir (Komerce) through a small Cloudflare Worker that keeps the API key
+  (`worker/shipping-proxy.js`, deploy steps in `worker/README.md`). The Worker only answers this site, and only people whose
+  Google account can open the Operations sheet.
+  - The first time, Settings → **Set up shipping** adds **Courier**, **Shipping Fee** and **Shipping Cost** to Order (before Note),
+    **Destination** and **Destination ID** to Customer (before Platform), **Weight (g)** to Product (before Stock), and the Setting rows
+    **Shipping Proxy URL**, **Shipping Origin ID** / **Shipping Origin** (picked with Ship from), **Couriers** (codes joined with
+    ":", all of RajaOngkir's free-plan couriers to start), **Packaging Weight** (100 g) and **WhatsApp Message Footer** (optional
+    text at the end of Copy for WhatsApp, e.g. the bank account). Type each product's weight on the same card.
+  - New order, platform WhatsApp: search the destination (a repeat customer's last one is filled in), the weight is the products'
+    weights × qty + packaging (can be typed over), **Check rates** asks every courier at once (7 per RajaOngkir request, so 17
+    couriers use 3 of the plan's daily requests; a search uses 1), cheapest first. Pick one, or type the shipping yourself.
+    **Customer pays for shipping** starts at the courier cost; **Free shipping** makes it 0. Totals show Items + Shipping =
+    **Total to collect**.
+  - Saved on the order's first line: Courier (e.g. "JNE REG"), Shipping Fee (what the customer paid) and Shipping Cost (what the
+    courier costs); the destination is saved on the customer. The edit page can change them.
+  - Money: shipping passes through: it isn't a sale and pays no platform fee. Shipping Cost − Shipping Fee is the
+    **Shipping subsidy**: an expense in the monthly report (Report tab column **Shipping Subsidy**), taken off the WhatsApp
+    disbursement and shown on the dashboard.
 - Columns are matched by **header name**. You can move columns, but don't rename the headers.
 - Delete removes the row from the Order tab. Use the sheet's version history to recover it.
 
@@ -190,6 +208,7 @@ js/main.js         entry point of every page: mounts the shared components, chec
                    (and the admin password), loads the sheet, then runs js/pages/<page>.js
 js/core/           no markup: config (tabs, pages, nav), format, dates, session, auth, sheets (API),
                    data (reads the tabs), orders and stock (writes), daily (highlight, petty cash), drive (product images),
+                   shipping (RajaOngkir through the proxy, set up, weights, WhatsApp message),
                    content (images / specs / uses), page-lock, dom, ui
 js/components/     reusable UI as plain functions: header, footer, shell (overlay, toast, sign-in bar),
                    title-bar, period-picker, segmented, kpi-tiles, bar-list, trend-chart, order-card,
@@ -197,6 +216,7 @@ js/components/     reusable UI as plain functions: header, footer, shell (overla
 js/pages/          one module per page; may export init(), render() and refresh()
 css/app.css        entry stylesheet: imports css/base, css/components and css/pages in cascade order
 lock.js            made by scripts/make-lock.mjs from .env (admin password check)
+worker/            the shipping proxy (Cloudflare Worker) and how to deploy it
 ```
 
 - **Buttons** use `data-action="name"`; a page registers what each name does with `actions({ name: fn })`

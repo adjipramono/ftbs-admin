@@ -23,7 +23,9 @@ function stats(f, t) {
   L.forEach(o => { s.gross += o.total; s.disc += o.disc; s.net += o.after; s.cut += o.cut; s.units += o.units; s.cogs += o.cogs; s.fee += o.fee; });
   s.rets = (D.returns || []).filter(r => inRange(r, f, t)); s.ret = retTotals(s.rets);
   s.net -= s.ret.refund; s.cogs += s.ret.cogs; s.fee += s.ret.fee;
-  s.received = s.net - s.cut + s.ret.cutBack - s.ret.ship; s.profit = s.net - s.cut + s.ret.cutBack - s.cogs; s.orders = groupOrders(L).length;
+  /* shipping you covered on WhatsApp orders (courier cost − what the customer paid for it) */
+  s.shipSub = L.reduce((a, o) => a + o.shipCost - o.shipFee, 0);
+  s.received = s.net - s.cut + s.ret.cutBack - s.ret.ship - s.shipSub; s.profit = s.net - s.cut + s.ret.cutBack - s.cogs; s.orders = groupOrders(L).length;
   return s;
 }
 function delta(cur, prev) {
@@ -62,6 +64,7 @@ export function render() {
     ${R.refund ? `<span><a href="returns.html">Refunds</a> <b>−${rp(R.refund)}</b></span>` : ''}
     <span>Platform fees <b>−${rp(s.cut)}</b></span>${R.cutBack ? `<span>Fees back <b>+${rp(R.cutBack)}</b></span>` : ''}
     ${R.ship ? `<span>Return shipping <b>−${rp(R.ship)}</b></span>` : ''}
+    ${s.shipSub ? `<span>Shipping subsidy <b>${s.shipSub > 0 ? '−' : '+'}${rp(Math.abs(s.shipSub))}</b></span>` : ''}
     <span>Received <b>${rp(s.received)}</b></span><span>COGS <b>−${rp(s.cogs - s.fee)}</b></span>${s.fee ? `<span>Collab fees <b>−${rp(s.fee)}</b></span>` : ''}
     ${R.n ? `<span><a href="returns.html">${plural(R.n, 'return')}</a></span>` : ''}`;
 

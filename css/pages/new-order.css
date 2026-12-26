@@ -18,3 +18,21 @@
   .adder { grid-template-columns: 1fr 80px; }
   .adder .pricef { grid-column: 1 / -1; }
 }
+/* Shipping card (WhatsApp orders) */
+.hint .warn, .shipwarn { color: var(--red); font-weight: 700; }
+.shipdest { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; line-height: 1.4; }
+.shipdest b { flex: 1; min-width: 0; }
+.shipsearch { display: flex; gap: 8px; }
+.shipsearch input { flex: 1; min-width: 0; }
+.shipfound { display: grid; gap: 6px; margin-top: 8px; }
+.shipfound button, .rate { text-align: left; border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 9px 12px; font: 600 14px var(--body); color: var(--ink); cursor: pointer; }
+.shipfound button:hover, .rate:hover { border-color: var(--green); }
+.rates { display: grid; gap: 6px; margin-top: 12px; }
+.rate { display: flex; align-items: center; gap: 10px; }
+.rate .rn { flex: 1; min-width: 0; }
+.rate .rn small { display: block; font-weight: 500; font-size: 12px; color: var(--muted); }
+.rate .rc { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rate.on { border: 2px solid var(--green); background: var(--green-soft); }
+.shippick { margin-top: 12px; padding-top: 12px; border-top: 2px dashed var(--line); }
+.shippick .toggle { margin-top: 10px; }
+#totals .r span small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }

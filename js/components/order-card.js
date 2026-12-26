@@ -17,5 +17,8 @@ export function orderCard(g, opt) {
       ${g.lines.map(o => `<div class="ol"><div class="nm">${o.isPkg ? '<span class="pill pkgpill">Package</span> ' : ''}${esc(o.name)} × ${o.qty}${o.retStatus ? ` <a class="pill retpill" href="returns.html?q=${encodeURIComponent('order #' + o.id)}">${esc(o.retStatus)}</a>` : ''}<small>${o.isPkg && pkgContents(o.pkgId) ? esc(pkgContents(o.pkgId)) + '<br>' : ''}${o.returns && o.returns.length ? o.returns.map(r => `${r.resolution === 'Refund' ? 'Refunded' : 'Replaced'} ${r.qty}${r.whole ? '' : ' ' + esc(D.pById[r.prodId] ? D.pById[r.prodId].name : '#' + r.prodId)}${r.refund ? ' (' + rp(r.refund) + ')' : ''}`).join(' · ') + '<br>' : ''}#${esc(o.id)} · ${rp(o.unit)} each${o.voucher ? ' · ' + esc(o.voucher) + ' −' + rp(o.disc) : o.disc ? ' · −' + rp(o.disc) : ''}</small></div>
         <span class="v">${rp(o.after)}</span><a class="ed" href="edit.html?id=${encodeURIComponent(o.id)}">Edit</a></div>`).join('')}
       ${[...new Set(g.lines.map(o => o.note).filter(Boolean))].map(n => `<div class="note">${esc(n)}</div>`).join('')}
+      ${g.courier || g.shipFee || g.shipCost ? `<div class="oship"><span>Shipping${g.courier ? ' <b>' + esc(g.courier) + '</b>' : ''}</span>
+        <span>customer paid <b>${g.shipFee ? rp(g.shipFee) : 'free'}</b></span><span>courier <b>${rp(g.shipCost)}</b></span>
+        ${g.shipCost > g.shipFee ? `<span class="neg">you cover <b>${rp(g.shipCost - g.shipFee)}</b></span>` : ''}<span>total collected <b>${rp(g.after + g.shipFee)}</b></span></div>` : ''}
       <div class="of"><span>Customer paid <b>${rp(g.after)}</b></span><span>Fee <b>${rp(g.cut)}</b></span><span>Received <b>${rp(g.after - g.cut)}</b></span></div></div>`;
 }

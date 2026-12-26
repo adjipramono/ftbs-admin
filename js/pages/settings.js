@@ -7,6 +7,7 @@ import { esc, plural, txt } from '../core/format.js';
 import { getData } from '../core/data.js';
 import { readTabText, rowWrite, api, q } from '../core/sheets.js';
 import { busy, toast } from '../core/ui.js';
+import { initShipping, renderShipping } from './settings-shipping.js';
 
 let SET = [];
 const isCut = k => / cut$/i.test(String(k).trim());
@@ -31,7 +32,7 @@ async function load() {
   const extra = t.headers.filter(h => h && h !== 'Config' && h !== 'Value');
   SET = t.rows.map(r => ({ row: r._row, key: String(r.Config).trim(), orig: String(r.Value), val: String(r.Value),
     info: extra.map(h => r[h]).filter(x => x !== '' && x != null).join(' · ') }));
-  render();
+  render(); renderShipping();
 }
 export function render() {
   $('sList').innerHTML = SET.length ? SET.map((s, i) => {
@@ -67,6 +68,7 @@ export function init() {
   $('sNewVal').addEventListener('change', () => { $('sNewVal').value = normSetting($('sNewKey').value, $('sNewVal').value); });
   window.addEventListener('beforeunload', e => { if (SET.some(s => s.val !== s.orig)) { e.preventDefault(); e.returnValue = ''; } });
   actions({ 'settings-undo': () => { SET.forEach(s => s.val = s.orig); render(); }, 'settings-save': save, 'settings-add': add });
+  initShipping(load);
   return load();
 }
 export async function refresh() {

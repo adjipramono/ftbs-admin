@@ -1,5 +1,5 @@
 /* The app's view of the sheet: loaded once per page (getData) and shared by every module as D. */
-import { T, NEED, REPORT_TAB, PKG, RET_TAB, CONTENT, GOOD_FOR_COL, GOOD_FOR_KEY, DESC_COL, DAILY, PRICING_COLS, COLLAB_TYPE } from './config.js';
+import { T, NEED, REPORT_TAB, PKG, RET_TAB, CONTENT, GOOD_FOR_COL, GOOD_FOR_KEY, DESC_COL, DAILY, PRICING_COLS, COLLAB_TYPE, SHIP_COLS } from './config.js';
 import { num, frac, phoneShow } from './format.js';
 import { toSerial, hmToFrac } from './dates.js';
 import { readTabs, SHEET_IDS } from './sheets.js';
@@ -27,6 +27,8 @@ export async function getData() {
     return { id: p.ID, row: p._row, sku: String(p.SKU || ''), cat: String(p.Category || '').trim(), name: String(p.Name),
     cogs: num(p.COGS), stock: num(p.Stock), type, collab, fee, cost: collab ? fee : num(p.COGS),
     pcs: opt(p, PC.pcs, num), share: opt(p, PC.share, frac),
+    /* grams per unit (null when the column isn't there or the cell is empty) */
+    weight: opt(p, SHIP_COLS.prod.weight, num),
     /* Target Margin drives the Product Pricing formula; null when the column isn't there */
     margin: p['Target Margin'] === undefined ? null : frac(p['Target Margin']),
     goodFor: p[GOOD_FOR_COL] === undefined ? null : splitList(p[GOOD_FOR_COL]),
@@ -37,7 +39,10 @@ export async function getData() {
     const type = /percent/i.test(String(v['Discount Type'])) ? 'pct' : 'amt';
     return { code: String(v.Code).trim(), type, value: type === 'pct' ? frac(v.Value) : num(v.Value), active: String(v.Status) === 'Active' };
   });
-  const customers = DB[T.cust].rows.map(c => ({ id: c.ID, name: String(c.Name), phone: phoneShow(c.Phone), platform: String(c.Platform || ''), created: toSerial(c['Created Date']) }));
+  const customers = DB[T.cust].rows.map(c => ({ id: c.ID, name: String(c.Name), phone: phoneShow(c.Phone), platform: String(c.Platform || ''), created: toSerial(c['Created Date']),
+    /* the shipping destination picked last time (RajaOngkir id and its label) */
+    dest: String(c[SHIP_COLS.cust.dest] || ''), destId: c[SHIP_COLS.cust.destId] === undefined ? '' : c[SHIP_COLS.cust.destId] }));
+  const SO = SHIP_COLS.order;
   const orders = DB[T.order].rows.map(o => {
     const qty = num(o.Qty), unit = num(o['Unit Price']);
     const total = o['Total Price'] !== '' ? num(o['Total Price']) : qty * unit;
@@ -47,7 +52,9 @@ export async function getData() {
       platform: String(o.Platform).trim(), custId: o['Customer ID'], prodId: o['Product ID'], qty, unit, total,
       voucher: String(o['Voucher Code'] || ''), disc, after, note: String(o.Note || ''), cut: num(o['E-Commerce Cut']),
       /* a package sale is one row: Item Type "Package", Package ID filled, Product ID empty */
-      isPkg: /^package$/i.test(String(o['Item Type'] || '').trim()), pkgId: o['Package ID'] === undefined ? '' : o['Package ID'] };
+      isPkg: /^package$/i.test(String(o['Item Type'] || '').trim()), pkgId: o['Package ID'] === undefined ? '' : o['Package ID'],
+      /* shipping, on the order's first line: courier, what the customer paid for it, what the courier was paid */
+      courier: String(o[SO.courier] || '').trim(), shipFee: num(o[SO.fee]), shipCost: num(o[SO.cost]) };
   });
   const pById = {}, cById = {};
   products.forEach(p => pById[p.id] = p); customers.forEach(c => cById[c.id] = c);
@@ -115,7 +122,8 @@ export async function getData() {
     desc: String(r.Description == null ? '' : r.Description).trim(), amount: Math.abs(num(r.Amount)) })) : [];
   D = { hasDaily, highlights, cash, images, specs, hasContent, goodForOptions, contentTabs: hasContent ? { img: DB[CONTENT.img], spec: DB[CONTENT.spec] } : null,
     platforms, products, prices, vouchers, customers, orders, pById, cById, settings, report: hasReport ? DB[REPORT_TAB] : null,
-    prodCols: DB[T.prod].headers, pkgCols: hasPkg ? DB[PKG.pkg].headers : [], hasPricing: Object.values(PC).every(h => DB[T.prod].has(h)), returns, hasRet, retTab: hasRet ? DB[RET_TAB] : null, packages, pkgPrices, hasPkg, pkgById: Object.fromEntries(packages.map(k => [k.id, k])) };
+    prodCols: DB[T.prod].headers, orderCols: DB[T.order].headers, custCols: DB[T.cust].headers, pkgCols: hasPkg ? DB[PKG.pkg].headers : [], hasPricing: Object.values(PC).every(h => DB[T.prod].has(h)),
+    hasShip: Object.values(SO).every(h => DB[T.order].has(h)) && Object.values(SHIP_COLS.cust).every(h => DB[T.cust].has(h)) && DB[T.prod].has(SHIP_COLS.prod.weight), returns, hasRet, retTab: hasRet ? DB[RET_TAB] : null, packages, pkgPrices, hasPkg, pkgById: Object.fromEntries(packages.map(k => [k.id, k])) };
   return D;
 }
 /* "Daily journaling, Gifting" → ['Daily journaling', 'Gifting'] */
@@ -164,6 +172,8 @@ export function groupOrders(list) {
   return [...g.values()].map(x => Object.assign(x, {
     total: x.lines.reduce((a, o) => a + o.total, 0), disc: x.lines.reduce((a, o) => a + o.disc, 0),
     after: x.lines.reduce((a, o) => a + o.after, 0), cut: x.lines.reduce((a, o) => a + o.cut, 0),
-    qty: x.lines.reduce((a, o) => a + o.units, 0), maxId: Math.max(...x.lines.map(o => Number(o.id) || 0)),
+    qty: x.lines.reduce((a, o) => a + o.units, 0),
+    shipFee: x.lines.reduce((a, o) => a + o.shipFee, 0), shipCost: x.lines.reduce((a, o) => a + o.shipCost, 0),
+    courier: (x.lines.find(o => o.courier) || {}).courier || '', maxId: Math.max(...x.lines.map(o => Number(o.id) || 0)),
   })).sort((a, b) => (b.date - a.date) || (b.time - a.time) || (b.maxId - a.maxId));
 }

@@ -1,5 +1,5 @@
 /* products.html: stock, sales, unit cost and price per platform; a row opens the product page; add a product. */
-import { T, LOW_STOCK, FMT, PRICING_COLS } from '../core/config.js';
+import { T, LOW_STOCK, FMT, PRICING_COLS, SHIP_COLS } from '../core/config.js';
 import { $, actions } from '../core/dom.js';
 import { esc, rp, num, txt } from '../core/format.js';
 import { todayS, inRange } from '../core/dates.js';
@@ -12,7 +12,7 @@ import { isCollab, defaultsFor, priceFormula, PCT_FMT, NUM_FMT } from '../core/p
 
 /* "18.000" or "18000" → 18000; empty → null */
 const parseRp = v => String(v == null ? '' : v).trim() === '' ? null : Number(String(v).replace(/[^\d]/g, '')) || 0;
-const NEW_FIELDS = ['npName', 'npCogs', 'npMargin', 'npFee', 'npPcs', 'npShare'];
+const NEW_FIELDS = ['npName', 'npCogs', 'npMargin', 'npFee', 'npPcs', 'npShare', 'npWeight'];
 const { fee: FEE, pcs: PCS, share: SHARE } = PRICING_COLS;
 /* Target Pcs / Overhead Share follow the type's defaults until typed over */
 const OV = { typed: false };
@@ -42,6 +42,7 @@ export async function init() {
   document.querySelector('#pNew [data-col="Target Margin"]').classList.toggle('hide', !D.prodCols.includes('Target Margin') && !D.hasPricing);
   $('npMargin').closest('.field').classList.toggle('hide', !D.prodCols.includes('Target Margin'));
   $('npOvh').classList.toggle('hide', !D.hasPricing);
+  $('npWeightBox').classList.toggle('hide', !D.hasShip);
   typeDefaults();
   const n = optionsNote(); if (n) $('npHint').textContent += ' ' + n;
   window.addEventListener('beforeunload', e => { if (!$('pNew').classList.contains('hide') && NEW_FIELDS.some(id => $(id).value.trim())) { e.preventDefault(); e.returnValue = ''; } });
@@ -87,6 +88,8 @@ async function addProduct() {
     if (t.has('Type') && type) obj.Type = txt(type);
     if (hasTM && t.has('Target Margin')) obj['Target Margin'] = num(tm) / 100;
     if (pr && t.has(PCS)) { obj[PCS] = pcs; obj[SHARE] = share; if (collab) obj[FEE] = fee || 0; }
+    const wt = $('npWeight').value.trim();
+    if (t.has(SHIP_COLS.prod.weight) && wt !== '') obj[SHIP_COLS.prod.weight] = Math.max(0, Math.round(num(wt)));
     /* formula columns (SKU, Price After Overhead, …) copied from the last product's row;
      * a column filled by one ARRAYFORMULA is left alone */
     const writes = [rowWrite(t, r, obj)], fmts = [fmtReq(t, r, 'COGS', FMT.rp), fmtReq(t, r, 'Target Margin', PCT_FMT), fmtReq(t, r, FEE, FMT.rp), fmtReq(t, r, PCS, NUM_FMT), fmtReq(t, r, SHARE, PCT_FMT)];

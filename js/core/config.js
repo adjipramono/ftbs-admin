@@ -51,6 +51,22 @@ export const IMG_FOLDER_NAME = 'FTBS Product Images';
 export const PRICING_COLS = { fee: 'Collab Fee', pcs: 'Target Pcs', share: 'Overhead Share' };
 export const PRICING_DEFAULTS = { collab: { pcs: 120, share: 0.8 }, internal: { pcs: 90, share: 0.4 } };
 export const COLLAB_TYPE = 'Collab';
+/* shipping for WhatsApp orders (added by "Set up shipping" on the Settings page). Rates come from RajaOngkir (Komerce)
+ * through a small proxy (worker/): the API key stays in the proxy, never in this page.
+ * Order: Courier (e.g. "JNE REG"), Shipping Fee (what the customer pays), Shipping Cost (what you pay the courier),
+ *   on the order's first line. Fee = Cost normally; Free shipping = Fee 0. Cost − Fee is the shipping subsidy (an expense).
+ * Customer: the destination picked last time. Product: weight per unit in grams. */
+export const SHIP_COLS = {
+  order: { courier: 'Courier', fee: 'Shipping Fee', cost: 'Shipping Cost' },
+  cust: { dest: 'Destination', destId: 'Destination ID' },
+  prod: { weight: 'Weight (g)' },
+};
+export const SHIP_KEYS = { proxy: 'Shipping Proxy URL', origin: 'Shipping Origin ID', originLabel: 'Shipping Origin', couriers: 'Couriers',
+  pack: 'Packaging Weight', footer: 'WhatsApp Message Footer' };
+/* RajaOngkir's domestic couriers on the free (Starter) plan; "lion" needs Pro. Edit Setting → Couriers to change. */
+export const DEFAULT_COURIERS = 'jne:jnt:sicepat:anteraja:pos:tiki:ninja:ide:sap:ncs:rex:rpx:sentral:star:wahana:dse:ray';
+export const DEFAULT_PACK_G = 100;
+export const SHIP_PLATFORM = 'WhatsApp';
 /* optional daily log tabs (made by "Set up the daily log" on the Daily page):
  * Daily Highlight: one row per day, free text
  * Petty Cash:      one row per cash movement, Type Spend (an expense in the monthly report) or Top-up (cash put in) */

@@ -39,6 +39,15 @@
     <div class="field" style="margin-top:12px"><label for="eNote">Note</label><textarea id="eNote"></textarea></div>
     <div class="totals" id="eTotals"></div>
   </div>
+  <div class="card hide" id="eShipCard">
+    <h2>Shipping</h2>
+    <div class="field"><label for="eCourier">Courier &amp; service</label><input id="eCourier" placeholder="e.g. JNE REG" autocomplete="off"></div>
+    <div class="grid keep">
+      <div class="field"><label for="eShipFee">Customer paid for shipping (Rp)</label><input id="eShipFee" type="number" inputmode="numeric" min="0" step="500"></div>
+      <div class="field"><label for="eShipCost">Courier cost (Rp)</label><input id="eShipCost" type="number" inputmode="numeric" min="0" step="500"></div>
+    </div>
+    <div class="hint">Shipping is kept on one line of the order. Courier cost above what the customer paid counts as a shipping subsidy (an expense).</div>
+  </div>
   <button class="btn danger full" type="button" data-action="edit-delete" style="margin-bottom:12px">Delete this order line</button>
   <div class="actionbar"><div class="inner">
     <div class="sum"><small>After discount</small><b id="barTotal">Rp0</b></div>

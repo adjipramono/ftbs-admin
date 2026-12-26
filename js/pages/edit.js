@@ -8,6 +8,7 @@ import { addDelta, stockMsg } from '../core/stock.js';
 import { busy, toast, flash } from '../core/ui.js';
 import { platformSeg } from '../components/segmented.js';
 import { closedFor, keyLabel, rangeLabel } from '../core/periods.js';
+import { SHIP_PLATFORM } from '../core/config.js';
 
 let ED = null;
 const listPrice = (ref, plat) => !ref ? null : ref.pkgId ? pkgPriceFor(ref.pkgId, plat) : priceFor(ref.prodId, plat);
@@ -41,6 +42,11 @@ export function init() {
   const sib = D.orders.filter(x => x !== o && x.date === o.date && Math.round(x.time * 1440) === Math.round(o.time * 1440) && x.platform === o.platform && same(x.custId, o.custId));
   $('eSiblings').innerHTML = sib.length ? `This order has ${plural(sib.length, 'other line')}: ${sib.map(x => `<a href="edit.html?id=${encodeURIComponent(x.id)}"><b>#${esc(x.id)}</b> ${esc(x.name)}</a>`).join(', ')}. Changes here apply to line #${esc(o.id)} only.` : '';
   $('eSiblings').classList.toggle('hide', !sib.length);
+  /* shipping: on the line that has it, or on a WhatsApp order none of whose lines has it yet */
+  const hasShipData = x => !!(x.courier || x.shipFee || x.shipCost);
+  ED.shipCard = D.hasShip && (hasShipData(o) || (o.platform === SHIP_PLATFORM && !sib.some(hasShipData)));
+  $('eShipCard').classList.toggle('hide', !ED.shipCard);
+  if (ED.shipCard) { $('eCourier').value = o.courier; $('eShipFee').value = o.shipFee || ''; $('eShipCost').value = o.shipCost || ''; }
   /* a line with returns keeps its item and can't be deleted until its returns are */
   if (o.returns && o.returns.length) {
     const n = document.createElement('div'); n.className = 'hint card';
@@ -96,6 +102,11 @@ async function submitEdit() {
   const total = qty * unit, disc = Math.min(Math.round(num($('eDisc').value)), total), after = total - disc;
   const data = { date: isoToSerial($('eDate').value), time: hmToFrac($('eTime').value || '00:00'), platform: ED.platform, custId: c.id,
     prodId: ref.prodId, pkgId: ref.pkgId, qty, unit, voucher: $('eVoucher').value, disc, note: $('eNote').value.trim(), cut: Math.round(after * cutRate(ED.platform)) };
+  if (ED.shipCard) {
+    const fee = Math.round(num($('eShipFee').value)), cost = Math.round(num($('eShipCost').value));
+    if (fee < 0 || cost < 0) return toast('Shipping amounts can’t be negative.', true);
+    data.ship = { courier: $('eCourier').value.trim(), fee, cost };
+  }
   $('btnSave').disabled = true; busy(true, 'Saving changes…');
   try { const st = await updateOrderLine(ED.o.id, ED.o.row, data); flash(`Order line #${ED.o.id} updated.${stockMsg(st)}`); location.href = 'orders.html#o' + ED.o.id; }
   catch (e) { busy(false); $('btnSave').disabled = false; if (!e.auth) toast(e.message, true); }

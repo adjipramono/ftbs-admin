@@ -44,11 +44,16 @@
     </div>
     <div class="lines" id="lines"></div>
   </div>
+  <div class="card hide" id="shipCard">
+    <h2><span class="num">4</span>Shipping</h2>
+    <div id="shipBody"></div>
+  </div>
   <div class="card">
-    <h2><span class="num">4</span>Voucher &amp; note</h2>
+    <h2><span class="num" id="vNum">4</span>Voucher &amp; note</h2>
     <div class="field"><label for="voucherSel">Voucher</label><select id="voucherSel"></select></div>
     <div class="field"><label for="note">Note (optional)</label><textarea id="note" placeholder="e.g. gift wrap, Shopee order no. …"></textarea></div>
     <div class="totals" id="totals"></div>
+    <button class="btn ghost full hide" id="btnWa" type="button" data-action="wa-copy" style="margin-top:12px">Copy for WhatsApp</button>
   </div>
   <div class="actionbar"><div class="inner">
     <div class="sum"><small id="barLabel">Total</small><b id="barTotal">Rp0</b></div>

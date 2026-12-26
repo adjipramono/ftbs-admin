@@ -14,3 +14,6 @@
 .order .of { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .order .of b { color: var(--ink); }
 .order .note { font-size: 13px; color: var(--ink-2); background: #FFF8D6; border-left: 3px solid #E8C93A; border-radius: 8px; padding: 6px 10px; margin-top: 8px; font-family: var(--type); }
+.order .oship { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); padding: 8px 0 0; }
+.order .oship b { color: var(--ink); }
+.order .oship .neg b { color: var(--red); }

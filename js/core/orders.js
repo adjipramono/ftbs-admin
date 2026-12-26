@@ -1,5 +1,5 @@
 /* Writing orders to the Order tab (one row per product line), with the matching stock changes. */
-import { T, FMT, PKG, RET_TAB } from './config.js';
+import { T, FMT, PKG, RET_TAB, SHIP_COLS } from './config.js';
 import { txt, same, num } from './format.js';
 import { toSerial } from './dates.js';
 import { readTabs, rowWrite, fmtReq, commit, api, formulaFill, SHEET_IDS } from './sheets.js';
@@ -48,10 +48,19 @@ function orderRowObj(o, r, p) {
 }
 function orderFmts(o, r) {
   return [fmtReq(o, r, 'Date', FMT.date), fmtReq(o, r, 'Time', FMT.time)]
-    .concat(['Unit Price', 'Total Price', 'Discount Amount', 'Total Price After Discount', 'E-Commerce Cut'].map(h => fmtReq(o, r, h, FMT.rp)));
+    .concat(['Unit Price', 'Total Price', 'Discount Amount', 'Total Price After Discount', 'E-Commerce Cut', SO.fee, SO.cost].map(h => fmtReq(o, r, h, FMT.rp)));
 }
+/* shipping cells of a line: s = { courier, fee, cost } (the order's first line), null = empty them (other lines) */
+const SO = SHIP_COLS.order, SC = SHIP_COLS.cust;
+function shipCells(o, s) {
+  if (!Object.values(SO).every(h => o.has(h))) return {};
+  return s ? { [SO.courier]: s.courier ? txt(s.courier) : '', [SO.fee]: s.fee || 0, [SO.cost]: s.cost || 0 } : { [SO.courier]: '', [SO.fee]: '', [SO.cost]: '' };
+}
+/* the customer's destination for next time: d = { dest, destId } */
+const destCells = (c, d) => d && d.destId && Object.values(SC).every(h => c.has(h)) ? { [SC.dest]: txt(d.dest || ''), [SC.destId]: d.destId } : {};
 
-/* p = {date, time, platform, customer:{id}|{name, phone}, lines:[{prodId|pkgId, qty, unit}], voucher, note} */
+/* p = {date, time, platform, customer:{id}|{name, phone}, lines:[{prodId|pkgId, qty, unit}], voucher, note,
+ *      ship: {courier, fee, cost} | null, dest: {dest, destId} | null (saved on the customer)} */
 export async function saveOrder(p) {
   const d = await readTabs(withReport([T.order, T.cust, T.prod]));
   assertOpen([p.date], d[REPORT_TAB]);
@@ -60,9 +69,12 @@ export async function saveOrder(p) {
   let custId = p.customer.id;
   if (!custId) {
     const r = c.free(1)[0]; custId = c.nextId();
-    writes.push(rowWrite(c, r, { 'ID': custId, 'Name': txt(p.customer.name), 'Phone': p.customer.phone ? txt(p.customer.phone) : '',
-      'Platform': txt(p.platform), 'Created Date': p.date }));
+    writes.push(rowWrite(c, r, Object.assign({ 'ID': custId, 'Name': txt(p.customer.name), 'Phone': p.customer.phone ? txt(p.customer.phone) : '',
+      'Platform': txt(p.platform), 'Created Date': p.date }, destCells(c, p.dest))));
     fmts.push(fmtReq(c, r, 'Created Date', FMT.date));
+  } else if (p.dest && p.dest.destId) {
+    const x = c.rows.find(r => same(r.ID, custId));
+    if (x && !same(x[SC.destId], p.dest.destId)) writes.push(rowWrite(c, x._row, destCells(c, p.dest)));
   }
   const totals = p.lines.map(l => l.qty * l.unit);
   const v = voucherBy(p.voucher);
@@ -73,7 +85,7 @@ export async function saveOrder(p) {
     const after = totals[i] - discs[i];
     writes.push(rowWrite(o, r, Object.assign({ 'ID': id }, orderRowObj(o, r, {
       date: p.date, time: p.time, platform: p.platform, custId, prodId: l.prodId, pkgId: l.pkgId, qty: l.qty, unit: l.unit,
-      voucher: v ? v.code : '', disc: discs[i], note: p.note, cut: Math.round(after * rate) }))));
+      voucher: v ? v.code : '', disc: discs[i], note: p.note, cut: Math.round(after * rate) }), i === 0 && p.ship ? shipCells(o, p.ship) : {})));
     fmts.push(...orderFmts(o, r));
   });
   const st = stockPlan(d[T.prod], p.lines.reduce((m, l) => lineDeltas(m, d, l, -1), {}));
@@ -104,7 +116,8 @@ export async function updateOrderLine(id, row, p) {
   }
   const deltas = lineDeltas(lineDeltas({}, d, sheetLine(x), 1), d, p, -1);
   const st = stockPlan(prod, deltas);
-  await commit([rowWrite(o, r, orderRowObj(o, r, p))].concat(st.writes), orderFmts(o, r));
+  /* p.ship: { courier, fee, cost } changes the line's shipping; undefined leaves it */
+  await commit([rowWrite(o, r, Object.assign(orderRowObj(o, r, p), p.ship !== undefined ? shipCells(o, p.ship || { courier: '', fee: 0, cost: 0 }) : {}))].concat(st.writes), orderFmts(o, r));
   return st;
 }
 /* stock back and row removed in one batch: both happen or neither */
